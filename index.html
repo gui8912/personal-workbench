@@ -1326,7 +1326,9 @@ html .nav-foot b{color:var(--text-2)}
 /* ---------- Hero：极光 + 照片叠底 ---------- */
 html .hero{
   border-radius:22px;border:1px solid var(--line);
-  min-height:176px;
+  /* 【C7】原 176px。min-height 只是下限，内容本身（eyebrow+h1+p）就有 ~143px，
+     所以同时把 .hero-c 的上下 padding 从 30px 收到 20px，实际高度才降得下来。 */
+  min-height:120px;
   background:
     radial-gradient(560px 220px at 12% 4%,rgba(124,108,255,.42),transparent 66%),
     radial-gradient(520px 240px at 78% 106%,rgba(34,211,238,.30),transparent 68%),
@@ -1367,7 +1369,7 @@ html[data-theme="light"] .hero-img{
     radial-gradient(420px 260px at 68% 18%,rgba(124,108,255,.18),transparent 70%),
     radial-gradient(380px 240px at 92% 78%,rgba(34,211,238,.16),transparent 72%);
 }
-html .hero-c{padding:30px 34px;max-width:660px;position:relative;z-index:2}
+html .hero-c{padding:20px 34px;max-width:660px;position:relative;z-index:2}
 html .hero-eyebrow{
   color:var(--accent-deep);font-size:11px;letter-spacing:1.8px;
   padding:4px 11px;border-radius:999px;width:fit-content;
@@ -1573,6 +1575,43 @@ html .f label{color:var(--text-3);letter-spacing:.6px;font-size:10.5px}
 .mb-14{margin-bottom:14px}
 .mb-16{margin-bottom:16px}
 .mb-18{margin-bottom:18px}
+
+/* 【C1】导航分组。原先 12 项平铺成一列；分组标题用 --text-4（图标/装饰级，≥3:1 即可），
+   字距略放、字号压到 10.5px，避免和导航项文字抢视觉权重。 */
+.nav-grp{margin-bottom:10px}
+.nav-grp:last-child{margin-bottom:0}
+.nav-grp-h{
+  font-size:10.5px;font-weight:700;letter-spacing:.9px;color:var(--text-4);
+  padding:0 14px 5px;text-transform:uppercase;
+}
+.nav-grp .nav-item{margin-bottom:2px}
+/* 页脚的「数据说明」与上方工作区隔开 */
+.nav-sys{margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)}
+
+/* 【C8】横竖屏切换只对手机有意义，桌面端没有「横竖屏」这个概念，按钮一直挂在那里是噪声。
+   断点与全文件的移动端断点一致（860px）。选择器要与 .brand-act #rotBtn 同特异性才能覆盖，
+   放在它之后。 */
+@media (min-width:861px){
+  .brand-act #rotBtn{display:none}
+}
+
+/* 【C6】热力图铺满。
+   改前 .heat-cell 是固定 11px×11px、gap 3px，12 周总共只有 165px 宽（12×11 + 11×3），
+   放在 1000px+ 宽的卡片里就是左边一小块、右边全空。
+   第一次改成了「12 列等分 + aspect-ratio:1」让格子撑满 —— 方向错了：
+   1440px 视口下格子变成 86.8px 的方块，7 行 608px 高，那不是热力图是日历。
+   正确做法是学 GitHub 的贡献图：格子保持小尺寸，靠多显示几周来填满宽度。
+   52 周（一年）+ 每列 minmax(8px,1fr)：
+     桌面 1074px 宽 → 格子约 17.7px，7 行约 142px 高，铺满且不成日历；
+     手机 458px 宽 → 52×8 + 51×3 = 569px > 458px，触发 overflow-x:auto 横向滚动，
+       和 GitHub 在窄屏上的表现一致，不压缩到看不清。
+   图例里的 .heat-cell 保持 10px —— 所以用 .heat-grid .heat-cell 限定范围。 */
+.heat-grid{
+  display:grid;grid-template-columns:repeat(52,minmax(8px,1fr));gap:3px;
+  overflow-x:auto;padding:2px 0;scrollbar-width:thin;
+}
+.heat-grid .heat-col{display:grid;grid-template-rows:repeat(7,1fr);gap:3px}
+.heat-grid .heat-cell{width:100%;height:auto;aspect-ratio:1}
 
 /* ---------- 分段控件 ---------- */
 html .seg{background:var(--bg-2);border-radius:12px;padding:3px;border:1px solid var(--line-soft)}
@@ -1793,6 +1832,8 @@ try{var _t=localStorage.getItem('pd_workbench_theme');if(_t!=='light'&&_t!=='dar
     <div data-page-node-id="JS8IffhBwz5ayeBcTVHKNP" class="nav-label" id="navLabel"><!--pnid:j0OgZOQzSphbRgWuAxR29y-->工作区</div>
     <div data-page-node-id="CSBzFX0y1oLexBqN9LlWXv" class="nav-scroll" id="navScroll"></div>
     <div data-page-node-id="p4OIUUAhDvd1xWd6sTM8s8" class="nav-foot">
+      <!--pnid:C1navSys--><!--【C1】数据说明从主导航移到页脚：它是维护页，不是工作区；这里本来就在显示备份状态，语义一致-->
+      <div class="nav-sys" id="navSys"></div>
       <div data-page-node-id="eyHsEZ2AeYkPmd61pGA9Fq" id="footStore"><!--pnid:bovzkHokGeocB2KmymfUxp-->数据云端同步</div>
       <div data-page-node-id="ARl3JF9auXF8zB4mZsSvvu" id="navFoot"><!--pnid:snIwwsrPDePQXxOVNUKMK5-->共 0 条记录</div>
     </div>
@@ -1823,6 +1864,12 @@ const I18N = {
     appName: '涨潮归', appTag: '个人办公工作台 · 单文件离线版',
     navWorkspace: '工作区', navFocus: '今日焦点', navTasks: '今天待办', navNotes: '灵感速记',
     navProjects: '专项跟进', navReview: '每周复盘', navBackup: '数据说明',
+    /* 【C1】导航分组标题。原先 12 项平铺成一列，没有层次；现在按「今天 / 业务 / 记录与复盘」分组。 */
+    navGrpToday: '今天', navGrpWork: '业务', navGrpRecord: '记录与复盘',
+    /* 【C2】搜索从导航提到顶部栏，变成全局动作 */
+    navSearchGlobal: '全局搜索',
+    /* 【C5】加任务表单折叠开关（通用文案，不复用 blkFold —— 那个写死了「时间块」） */
+    fold: '收起', expand: '展开',
     footStore: '数据云端同步', footRecords: n => `共 ${n} 条记录`,
     footBackedAt: t => ` · 上次备份 ${t}`, footNeverBacked: ' · 还没备份过',
     langSwitch: 'EN', langTitle: '切换到英文',
@@ -2156,7 +2203,11 @@ const I18N = {
     closeRateLine: (r, c, d) => `闭环率 ${r}% · 已完成 ${c} 件，其中 ${d} 件已汇报`,
     catDistTitle: '完成任务的任务分类分布', catDistHint: '看这一周的精力主要花在哪类工作上',
     insWeekTitle: '本周检查情况', insWeekDone: '完成检查', insWeekRecheck: '完成复查',
-    insWeekNone: '这一周没有检查记录。', insOverallTitle: '年度检查进度',
+    /* 【C9】原 insWeekNone 是不带范围词的固定串「这一周没有检查记录。」。
+       它和 insWeekLine 共用一张卡片，卡片标题是「年度检查进度」、四个统计块是全量数据，
+       只有这一行按本周过滤 —— 范围词一缺，就出现「进度条有填充却写这一周没有检查记录」。
+       现在和 insWeekLine 一样带上 label（本周/上周/xx 那周），两套口径各自说清。 */
+    insWeekNone: l => `${l}没有检查记录。`, insOverallTitle: '年度检查进度',
     insWeekLine: (l, d, r) => `${l}完成检查 ${d} 家、复查 ${r} 家`,
 
     /* ---------- 导出备份 ---------- */
@@ -2231,7 +2282,7 @@ const I18N = {
     /* 【v19】徽标里只显示极简文案（≤4 字），上面三个完整文案保留作为悬停提示 */
     syncOkS: '已同步', syncBusyS: '同步中', syncOffS: '离线',
     syncErrTip: s => ` · 最近一次云端调用失败：${s}`,
-    heatTitle: '完成任务热力图', heatSub: '近 12 周', heatEmpty: '暂无完成记录，完成的任务会点亮这里', heatLess: '少', heatMore: '多',
+    heatTitle: '完成任务热力图', heatSub: '近 1 年', heatEmpty: '暂无完成记录，完成的任务会点亮这里', heatLess: '少', heatMore: '多',
     batchTasks: '批量管理', batchExit: '退出批量', selAll: '全选', selNone: '取消全选',
     pcatNewOpt: '＋ 新增标签…', pcatNewTitle: '新增个人事项标签',
     /* 【v13】我的事项顶部筛选：紧急程度 + 分类 */
@@ -2286,6 +2337,9 @@ const I18N = {
     appName: 'Zhang Zhaogui', appTag: 'Personal Office Workbench · offline single file',
     navWorkspace: 'Workspace', navFocus: "Today's Focus", navTasks: 'Tasks', navNotes: 'Quick Notes',
     navPrograms: 'Programs', navProjects: 'Programs', allProjects: 'All programs', noProjects: 'No programs yet', navReview: 'Weekly Review', navBackup: 'Data Info',
+    navGrpToday: 'Today', navGrpWork: 'Work', navGrpRecord: 'Notes & Review',
+    navSearchGlobal: 'Search everything',
+    fold: 'Collapse', expand: 'Expand',
     footStore: 'Cloud synced', footRecords: n => `${n} records`,
     footBackedAt: t => ` · Last backup ${t}`, footNeverBacked: ' · Never backed up',
     langSwitch: '中文', langTitle: 'Switch to Chinese',
@@ -2546,7 +2600,7 @@ const I18N = {
     closeRateLine: (r, c, d) => `Closure rate ${r}% · ${c} done, ${d} of them reported`,
     catDistTitle: 'Closed tasks by category', catDistHint: 'Where the week actually went',
     insWeekTitle: 'Inspections this week', insWeekDone: 'Inspected', insWeekRecheck: 'Rechecked',
-    insWeekNone: 'No inspection records this week.', insOverallTitle: 'Annual progress',
+    insWeekNone: l => `No inspection records ${l.toLowerCase()}.`, insOverallTitle: 'Annual progress',
     insWeekLine: (l, d, r) => `${l}: ${d} inspected, ${r} rechecked`,
 
     /* ---------- Personal items ---------- */
@@ -2680,7 +2734,7 @@ const I18N = {
     /* 【v19】徽标内仅显示极简文案，完整文案见上方三键（悬停提示） */
     syncOkS: 'Synced', syncBusyS: 'Syncing', syncOffS: 'Offline',
     syncErrTip: s => ` · Last cloud call failed: ${s}`,
-    heatTitle: 'Task heatmap', heatSub: 'Last 12 weeks', heatEmpty: 'No completions yet — finished tasks will light up here', heatLess: 'Less', heatMore: 'More',
+    heatTitle: 'Task heatmap', heatSub: 'Last year', heatEmpty: 'No completions yet — finished tasks will light up here', heatLess: 'Less', heatMore: 'More',
     batchTasks: 'Batch', batchExit: 'Exit batch', selAll: 'Select all', selNone: 'Deselect all',
     pcatNewOpt: '+ New tag…', pcatNewTitle: 'New personal tag',
     /* 【v13】我的事项顶部筛选：紧急程度 + 分类 */
@@ -2818,6 +2872,10 @@ const I = (() => {
     copy: w('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
     arwUp: w('<path d="M12 19V5M5 12l7-7 7 7"/>'),
     arwDown: w('<path d="M12 5v14M19 12l-7 7-7-7"/>'),
+    /* 【C5】折叠/展开用的细 chevron。up/down 是上传下载（带托盘），arwUp/arwDown 是粗箭头，
+       都不适合当「展开/收起」开关。 */
+    chevUp: w('<path d="m18 15-6-6-6 6"/>'),
+    chevDown: w('<path d="m6 9 6 6 6-6"/>'),
     sortIco: w('<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>'),
     /* 【v25】竖放手机：横竖屏切换按钮的图标；切到横屏时靠 CSS 整体旋转 90°，
        只用一种形状就能表达两种朝向，无需第二套图标 */
@@ -3492,7 +3550,12 @@ function exportInsExcel(){
 
 /* ---------- 状态 ---------- */
 let S = null;
-let ui = { view: 'focus', taskFilter: 'today', projFilter: '', tagFilter: '', noteQ: '', weekOff: 0, nudgeHidden: false, insFilter: 'todo', insSort: { k: 'date', d: 'asc' }, insCatF: '', insResF: '', insQ: '', insQApplied: '', schedView: 'month', schedCursor: TODAY(), personalFilter: 'today', personalPrioFilter: '', personalCatFilter: '', batchT: false, batchS: false, batchN: false, batchP: false, batchI: false, selT: new Set(), selS: new Set(), selN: new Set(), selP: new Set(), selI: new Set(), stuEdit: '', stuDims: {}, stuFold: false, stuFoldWeek: true, stuCfgOpen: false, pomoCfgOpen: false, search: { q: '', scope: 'all', range: 'all', start: '', end: '' } };
+let ui = { view: 'focus', taskFilter: 'today', projFilter: '', tagFilter: '', noteQ: '', weekOff: 0, nudgeHidden: false, insFilter: 'todo', insSort: { k: 'date', d: 'asc' }, insCatF: '', insResF: '', insQ: '', insQApplied: '', schedView: 'month', schedCursor: TODAY(), personalFilter: 'today', personalPrioFilter: '', personalCatFilter: '', batchT: false, batchS: false, batchN: false, batchP: false, batchI: false, selT: new Set(), selS: new Set(), selN: new Set(), selP: new Set(), selI: new Set(), stuEdit: '', stuDims: {}, stuFold: false, stuFoldWeek: true, stuCfgOpen: false, pomoCfgOpen: false,
+  /* 【C5】加任务表单默认折叠。改前它是一整张卡片、5 个字段，永远展开压在任务列表上面 ——
+     而任务列表才是这一页的主体。状态放 ui 里而不是 <details>，是因为 render() 会重建
+     #view，<details> 的 open 状态每次重绘都会丢。 */
+  taskFormOpen: false,
+  search: { q: '', scope: 'all', range: 'all', start: '', end: '' } };
 /* 批量选择：退出批量模式时清空对应选择集 */
 function exitBatch(which) {
   if (which === 't') { ui.batchT = false; ui.selT.clear(); }
@@ -3988,20 +4051,33 @@ const groupByDue = arr => {
 };
 
 /* ---------- 渲染入口 ---------- */
+/* 【C1/C2】导航重排。
+   原先 12 项平铺成一列，没有层次；「搜索」是全局动作却占一个导航位，
+   「数据说明」是维护页却和工作区混在一起。
+   现在：10 个工作区项分 3 组；搜索提到顶部栏做全局动作；数据说明移到侧边栏页脚
+   （那里本来就在显示记录数与上次备份时间，语义一致）。
+   想改分组只改这个数组 + 下面的 NAV_GROUPS，渲染逻辑不用动。 */
 const NAV = [
-  { k: 'focus',  n: T('navFocus'), i: 'focus' },
-  { k: 'search', n: T('navSearch'), i: 'search' },
-  { k: 'tasks',  n: T('navTasks'), i: 'task'  },
-  { k: 'inspect', n: T('navInspect'), i: 'shield' },
-  { k: 'schedule', n: T('navSchedule'), i: 'cal' },
-  { k: 'personal', n: T('navPersonal'), i: 'user' },
-  { k: 'study',   n: T('navStudy'),   i: 'book' },
-  { k: 'studyData', n: T('navStudyData'), i: 'chart' },
-  { k: 'notes',  n: T('navNotes'), i: 'bulb'  },
-  { k: 'projects', n: T('navProjects'), i: 'proj' },
-  { k: 'review', n: T('navReview'), i: 'chart' },
-  { k: 'backup', n: T('navBackup'), i: 'db'    }
+  { g: 'today',  k: 'focus',  n: T('navFocus'),  i: 'focus' },
+  { g: 'today',  k: 'tasks',  n: T('navTasks'),  i: 'task'  },
+  { g: 'today',  k: 'schedule', n: T('navSchedule'), i: 'cal' },
+  { g: 'work',   k: 'inspect', n: T('navInspect'), i: 'shield' },
+  { g: 'work',   k: 'projects', n: T('navProjects'), i: 'proj' },
+  { g: 'work',   k: 'personal', n: T('navPersonal'), i: 'user' },
+  { g: 'record', k: 'notes',  n: T('navNotes'), i: 'bulb'  },
+  { g: 'record', k: 'study',   n: T('navStudy'),   i: 'book' },
+  { g: 'record', k: 'studyData', n: T('navStudyData'), i: 'chart' },
+  { g: 'record', k: 'review', n: T('navReview'), i: 'chart' }
 ];
+const NAV_GROUPS = [
+  { g: 'today',  n: T('navGrpToday') },
+  { g: 'work',   n: T('navGrpWork') },
+  { g: 'record', n: T('navGrpRecord') }
+];
+/* 【C2】搜索不再占导航位，提到顶部栏；仍保留 k 供 ui.view / 渲染表使用 */
+const NAV_SEARCH = { k: 'search', n: T('navSearch'), i: 'search' };
+/* 【C1】数据说明移到侧边栏页脚 */
+const NAV_SYS = { k: 'backup', n: T('navBackup'), i: 'db' };
 const $ = id => document.getElementById(id);
 
 function render() {
@@ -4025,23 +4101,45 @@ function renderNav() {
   $('navDate').textContent = LANG === 'en'
     ? `${T('heroDate', t)} · ${WD[t.getDay()]}`
     : `${t.getMonth()+1}月${t.getDate()}日 ${WD[t.getDay()]}`;
+  /* 【C3】徽标语义统一：徽标 = 「这个页面里有多少条需要你处理的东西」。
+     改前 8 个徽标混了 4 种含义：
+       待处理   focus / tasks / inspect / personal
+       库存总量 notes（笔记总条数）、projects（未完成的专项数）
+       信息计数 schedule（今天有几个日程）
+       布尔     study（今天没打卡 = 1，打了卡 = 0）
+     徽标是「催你去看」的信号，不是计数器 —— 「有 12 条笔记」不是待办，挂在导航上只会让人
+     误以为有 12 件事要做。现在只保留「待处理」这一种含义：
+       notes / projects 的徽标去掉（库存数字本来就不该出现在导航里）
+     schedule 保留：今天有日程 = 今天有事要出席，算待处理。
+     study 的 0/1 本来就是「今天还没打卡」，语义正确，只是用 0/1 表达，保留。
+     focus 与 inspect 都含 recheckDue —— 这是两个不同范围的待处理（今日总览 vs 台账页），
+     重叠是对的，不是重复计数。 */
   const cnt = { focus: overdue().length + stuck().length + recheckDue().length, tasks: todayList().filter(k => !k.done).length,
                 inspect: recheckDue().length,
                 schedule: todaySched().length,
                 personal: S.personal.filter(k => !k.done && (!k.due || k.due <= TODAY())).length,
                 study: stuLogged(TODAY()) ? 0 : 1,
-                notes: S.notes.length, projects: S.projects.filter(p => p.status !== 'done').length, review: 0, backup: 0, search: 0 };
-  $('navScroll').innerHTML = NAV.map(x => {
+                notes: 0, projects: 0, review: 0, backup: 0, search: 0 };
+  /* 【C1】按组渲染；每组一个标题，组内导航项保持原样（含徽标与 hot 态） */
+  const itemHtml = x => {
     /* 兜底 0：cnt 里没有登记的导航项（如新加的「学习数据」）不应渲染出 undefined 徽标 */
     const c = cnt[x.k] || 0, hot = x.k === 'focus' && c > 0;
     return `<button class="nav-item${ui.view===x.k?' on':''}" data-nav="${x.k}">${I[x.i]}<span>${x.n}</span>
       <span class="nav-count${hot?' hot':''}${c?'':' zero'}">${c}</span></button>`;
+  };
+  $('navScroll').innerHTML = NAV_GROUPS.map(G => {
+    const items = NAV.filter(x => x.g === G.g);
+    if (!items.length) return '';
+    return `<div class="nav-grp"><div class="nav-grp-h">${G.n}</div>${items.map(itemHtml).join('')}</div>`;
   }).join('');
+  /* 【C1】数据说明在页脚，单独一格 */
+  const sysSlot = $('navSys');
+  if (sysSlot) sysSlot.innerHTML = itemHtml(NAV_SYS);
   $('navFoot').textContent = T('footRecords', total())
     + (S.meta.lastExport ? T('footBackedAt', clock(S.meta.lastExport)) : T('footNeverBacked'));
-  // 移动端：让选中项自动滚入视野
+  // 移动端：让选中项自动滚入视野（数据说明在页脚，不在 navScroll 里，所以要一起找）
   if (window.matchMedia('(max-width:860px)').matches) {
-    const on = $('navScroll').querySelector('.nav-item.on');
+    const on = document.querySelector('.nav-item.on');
     if (on && on.scrollIntoView) {
       try { on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (e) {}
     }
@@ -4070,11 +4168,12 @@ function renderFocus() {
       }
       return;
     }
-    if (!od.length && !st.length && !rc.length) { $('focus').innerHTML = ''; return; }
-    $('focus').innerHTML = `<div class="mini-alert">
-      ${I.alert}
-      <div class="mt">${T('miniAlert', od.length, st.length, rc.length)}</div>
-      <button class="btn btn-sm" data-act="go" data-to="focus">${T('miniGo')}</button></div>`;
+    /* 【C4】原这里还有一条通用提醒条：非焦点页顶部显示「N 项逾期 / M 项卡住 / K 项待复查」
+       加一个「去焦点页」按钮。它和侧边栏「今日焦点」上的徽标是同一个数
+       （cnt.focus = overdue + stuck + recheckDue），等于在 10 个页面各重复一遍同一件事，
+       还每页占一条红条。徽标已经承担了这个信号，删掉。
+       学习页那条保留：它给的是今天的学习时长/评分 + 一键去打卡，导航徽标只有 0/1，给不了这个。 */
+    $('focus').innerHTML = '';
     return;
   }
   if (!od.length && !st.length && !rc.length && stuLogged(TODAY())) {
@@ -4145,7 +4244,9 @@ function heroBanner() {
               : h < 18 ? T('greetAfternoon') : h < 23 ? T('greetEvening') : T('greetLate');
   const od = overdue().length, st = stuck().length;
   const t = TODAY();
-  const undone = todayList().filter(k => !k.done).length;
+  /* 【C10】原这里是 todayList().filter(k => !k.done).length —— 含逾期，
+     于是「N 项逾期 … 今天还有 K 项待办」两个数读起来可加、实际不可加。改用 todayUndone()。 */
+  const undone = todayUndone().length;
   const doneToday = S.tasks.filter(k => k.done && k.doneAt && ds(new Date(k.doneAt)) === t).length;
   let line;
   if (od || st) {
@@ -4169,14 +4270,21 @@ function heroBanner() {
 /* 【v18】顶部栏不再挂云同步徽标：徽标已移到左侧边栏品牌行主题按钮旁边（见 NAV 里的 #navSyncSlot） */
 function head(title, sub, acts) {
   const subHtml = (sub === undefined || sub === null || sub === '') ? '' : `<div class="sub">${sub}</div>`;
+  /* 【C2】全局搜索按钮：原先搜索是 12 个导航项之一，占一个侧边栏位；
+     提到顶部栏后它在每个视图都可达，且和「今天/业务/记录」分组不混在一起。
+     在搜索页自身不渲染（避免「搜索页里有个搜索按钮」）。 */
+  const searchBtn = ui.view === NAV_SEARCH.k ? '' :
+    `<button class="btn" data-nav="search" title="${T('navSearchGlobal')}" aria-label="${T('navSearchGlobal')}">${I.search}<span>${T('navSearch')}</span></button>`;
   return `<div class="topbar"><div><h1>${title}</h1>${subHtml}</div>
-    <div class="topbar-act">${acts || ''}</div></div>`;
+    <div class="topbar-act">${searchBtn}${acts || ''}</div></div>`;
 }
 const emptyBox = (txt, icon) => `<div class="empty">${I[icon||'inbox']}<div>${txt}</div></div>`;
 
-/* GitHub 风格任务完成热力图（近 12 周，借鉴 github.com contributions） */
+/* GitHub 风格任务完成热力图（近 1 年，借鉴 github.com contributions） */
 function heatCard() {
-  const weeks = 12;
+  /* 【C6】原为 12 周。12 周在 1000px+ 宽的卡片里只占左侧一小块，
+     铺满宽度靠的是把周数拉到一年（52 周），而不是把格子撑大。 */
+  const weeks = 52;
   const counts = {};
   S.tasks.forEach(k => { if (k.done && k.doneAt) { const d = ds(new Date(k.doneAt)); counts[d] = (counts[d] || 0) + 1; } });
   const today = TODAY();
@@ -4201,19 +4309,29 @@ function heatCard() {
     </div></div></div>`;
 }
 
+/* 【C10】今日待办（不含逾期）。
+   todayList() 的条件是 `!done && (!due || due <= 今天)`，逾期项（due < 今天）也满足，
+   所以焦点页「今天要处理」列一遍逾期、「今日待办」卡片又列一遍 —— 同一条任务在同一页出现两次。
+   而且 hero 那句「N 项逾期 … 今天还有 K 项待办」里 K 已经含逾期，两个数读起来像可加、实际不可加。
+   焦点页统一用这个：逾期归「今天要处理」，今天到期的归「今日待办」，两者相加才是完整的今天。
+   注意导航徽标仍用 todayList()（它对应任务页「今天」tab，那个 tab 本来就含逾期），两者口径不同但各自自洽。 */
+const todayUndone = () => { const t = TODAY(); return S.tasks.filter(k => !k.done && (!k.due || k.due === t)); };
+
 /* --- 今日焦点页 --- */
 function vFocus() {
   const t = TODAY();
-  const undone = todayList().filter(k => !k.done);
+  const undone = todayUndone();
   const doneToday = S.tasks.filter(k => k.done && k.doneAt && ds(new Date(k.doneAt)) === t).length;
   const act = S.projects.filter(p => p.status !== 'done');
   return `<div class="topbar"><div><h1>${T('focusHead')}</h1><div class="sub">${T('focusSub', undone.length, doneToday, act.length)}</div></div>
       <div class="topbar-act">
+        <!--【C2】焦点页的 topbar 是自建的（不走 head()），全局搜索按钮要单独补-->
+        <button class="btn" data-nav="search" title="${T('navSearchGlobal')}" aria-label="${T('navSearchGlobal')}">${I.search}<span>${T('navSearch')}</span></button>
         <button class="btn" data-act="go" data-to="tasks">${I.task}${T('goTasks')}</button>
       </div></div>`
   + `<div class="card"><div class="card-h">${I.sun}<h2>${T('todayList')}</h2>
       <span class="hint">${T('todayHint')}</span>
-      <div class="sp"><button class="btn btn-sm" data-act="go" data-to="tasks">${I.plus}${T('addTask')}</button></div></div>
+      <div class="sp"><button class="btn btn-sm" data-act="add-task">${I.plus}${T('addTask')}</button></div></div>
       <div class="card-b tight">${undone.length ? `<div class="list">${undone.map(taskRow).join('')}</div>` : emptyBox(T('todayEmpty'),'ok')}</div></div>`
   + heatCard()
   + (() => {
@@ -4318,7 +4436,9 @@ function vTasks() {
   return head(T('tasksHead'), T('tasksSub'),
     od ? `<button class="btn btn-danger" data-act="roll-all">${I.fwd}${T('rollAllOverdue')}</button>` : '')
   + `<div class="card"><div class="card-h">${I.plus}<h2>${T('addOneTask')}</h2>
-      <span class="hint">${T('addTaskHint')}</span></div><div class="card-b">
+      <span class="hint">${T('addTaskHint')}</span>
+      <div class="sp"><button class="btn btn-sm" data-act="task-form-toggle" aria-expanded="${ui.taskFormOpen?'true':'false'}">${ui.taskFormOpen ? I.chevUp : I.chevDown}${ui.taskFormOpen ? T('fold') : T('expand')}</button></div></div>
+      ${ui.taskFormOpen ? `<div class="card-b">
       <form id="taskForm">
         <div class="form mb-11">
           <div class="f grow"><label>${T('lblWhat')}</label><input type="text" id="tTitle" placeholder="${T('phWhat')}" maxlength="140" required></div>
@@ -4337,7 +4457,7 @@ function vTasks() {
             ${S.projects.map(p => `<option value="${p.id}"${pf===p.id?' selected':''}>${esc(p.name)}${p.status==='done'?(LANG==='en'?' (completed)':'（已完成）'):''}</option>`).join('')}
           </select></div>
           <button class="btn btn-primary" type="submit">${I.plus}${T('btnAdd')}</button>
-        </div></form></div></div>`
+        </div></form></div>` : ''}</div>`
   + `<div class="card"><div class="card-h">${I.task}<h2>${T('taskListTitle')}</h2>
       <div class="sp"><div class="seg">${segs.map(([k,n]) => `<button data-act="tfilter" data-f="${k}" class="${f===k?'on':''}">${n}</button>`).join('')}</div>
       <button class="btn btn-sm${ui.batchT?' btn-danger':''}" data-act="batch-tasks">${ui.batchT?T('batchExit'):T('batchTasks')}</button></div></div>
@@ -5900,6 +6020,9 @@ function vReview() {
       const st2 = insStats();
       const insDone = S.inspects.filter(x => x.date && x.date >= ws && x.date <= we && x.prog !== 'todo').length;
       const insRe = S.inspects.filter(x => x.recheckedAt && inWeek(x.recheckedAt)).length;
+      /* 【C9】这张卡混了两个口径：标题与四个统计块是「年度/全量」，底部那行是「本周」。
+         两者都保留（年度进度是这张卡的主体，本周动态是复盘页真正想看的），
+         但底部那行必须自带范围词，否则和上方年度进度条读起来像同一件事。 */
       return `<div class="card"><div class="card-h">${I.shield}<h2>${T('insOverallTitle')}</h2>
         <div class="sp"><button class="btn btn-sm" data-act="go" data-to="inspect">${T('navInspect')}</button></div></div>
         <div class="card-b">
@@ -5910,8 +6033,8 @@ function vReview() {
             <div class="stat"><div class="n">${st2.reN}</div><div class="l">${T('insWeekRecheck')}</div></div>
           </div>
           <div class="ins-bar" style="height:8px;margin-top:14px"><span style="width:${st2.pct}%"></span></div>
-          <div style="margin-top:11px;font-size:12.5px;color:var(--text-2)">
-            ${(insDone || insRe) ? T('insWeekLine', label, insDone, insRe) : T('insWeekNone')}
+          <div style="margin-top:11px;padding-top:11px;border-top:1px solid var(--line-soft);font-size:12.5px;color:var(--text-2)">
+            ${(insDone || insRe) ? T('insWeekLine', label, insDone, insRe) : T('insWeekNone', label)}
           </div>
         </div></div>`;
     })()
@@ -6156,6 +6279,9 @@ async function act(a, el) {
     }
     case 'add-task-to': {
       ui.view = 'tasks'; ui.projFilter = id; ui.taskFilter = 'all';
+      /* 【C5】这个动作的意图就是「去加一条任务」，表单默认折叠时必须顺手展开，
+         否则跳过来只看到一张空标题卡。 */
+      ui.taskFormOpen = true;
       render();
       setTimeout(() => {
         const s = $('tPid'); if (s) s.value = id;
@@ -6199,6 +6325,16 @@ async function act(a, el) {
       return;
     }
     case 'stu-del': { await delStudy(el.dataset.d); return; }
+    /* ---------- 【C5】加任务表单折叠 ---------- */
+    case 'task-form-toggle': { ui.taskFormOpen = !ui.taskFormOpen; render(); return; }
+    /* 【C5】从别的页面点「添加任务」过来：跳到任务页并展开表单。
+       原先走通用 go，跳过来只看到折叠后的空标题卡，等于按钮失效。 */
+    case 'add-task': {
+      ui.view = 'tasks'; ui.taskFormOpen = true;
+      window.scrollTo({ top: 0, behavior: 'smooth' }); render();
+      setTimeout(() => { const i = $('tTitle'); if (i) i.focus(); }, 60);
+      return;
+    }
     /* ---------- 【v14】学习时间块 ---------- */
     case 'blk-fold': { ui.stuFold = !ui.stuFold; render(); return; }
     case 'blk-cfg': { ui.stuCfgOpen = !ui.stuCfgOpen; render(); return; }
