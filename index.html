@@ -1625,6 +1625,30 @@ html .note:hover{border-color:rgba(124,108,255,.4);box-shadow:0 14px 34px rgba(7
 html .note.pinned{border-color:rgba(251,191,36,.5)}
 html .note.pinned::before{background:linear-gradient(180deg,var(--warn),var(--orange))}
 html .note p{color:var(--ink)}
+/* 【v41】灵感卡片自由拖动排序：拖动中的卡片升为 fixed 浮层，原位留一条虚线占位，
+   松手后按 DOM 顺序重排序号。pointer-events:none 保证 elementFromPoint 永远命中底下的卡片。 */
+html .note{cursor:grab}
+html .note.note-drag{
+  transition:none;position:fixed;z-index:900;pointer-events:none;margin:0;
+  box-shadow:0 20px 46px rgba(12,10,40,.38);border-color:rgba(124,108,255,.62);opacity:.97;
+  transform:translate(var(--note-dx,0px),var(--note-dy,0px));
+}
+html .note.note-drag:hover{transform:none;box-shadow:0 20px 46px rgba(12,10,40,.38)}
+html .note.note-drag::before{opacity:1}
+html .note-ph{
+  border:1.5px dashed rgba(124,108,255,.5);border-radius:14px;
+  background:rgba(124,108,255,.07);min-height:60px;
+}
+html .note-grip{cursor:grab;touch-action:none}
+html[data-theme="light"] .note-ph{background:rgba(124,108,255,.06);border-color:rgba(108,92,231,.45)}
+html[data-theme="light"] .note.note-drag{box-shadow:0 20px 46px rgba(40,32,110,.22)}
+body.note-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
+body.note-dragging *{cursor:grabbing !important}
+/* 窄屏操作按钮常显（v41 起是 5 个），给卡片顶部让出一条，正文第一行不再被按钮压住 */
+@media(max-width:860px){
+  html .note{padding-top:38px}
+  html .note-ops{top:6px;right:6px}
+}
 html .proj{border-radius:14px;border-color:var(--line-soft)}
 html .proj::after{height:3px;background:linear-gradient(90deg,var(--accent),var(--cyan),var(--pink))}
 html .proj.blocked::after{background:linear-gradient(90deg,#FB7185,#FBBF24)}
@@ -2242,6 +2266,8 @@ const I18N = {
     tBatchDeleted: n => `已删除 ${n} 条任务`, sBatchDeleted: n => `已删除 ${n} 条日程`, nBatchDeleted: n => `已删除 ${n} 条记事`,
     nPin: '置顶', nUnpin: '取消置顶', tPinned: '已置顶，将排在最前', tUnpinned: '已取消置顶',
     nEdit: '编辑记事', nCopy: '复制全文', nCopied: '已复制到剪贴板', nCopyFail: '复制失败，请手动复制',
+    /* 【v41】灵感卡片拖动排序（v43：置顶卡也能拖，拖出置顶区自动取消置顶） */
+    nDrag: '按住拖动，调整卡片位置', tDragSaved: '顺序已保存', tDragUnpin: '已取消置顶，卡片已放到新位置',
     mEditNote: '编辑记事', mEditNoteOk: '记事已更新',
     sHoliday: '法定节假日', sWorkday: '补班工作日', satSun: '周末',
     schedExportOkX: n => `已导出 ${n} 条日程（Excel）`, schedExportFail: '导出失败',
@@ -2691,6 +2717,8 @@ const I18N = {
     tBatchDeleted: n => `${n} task${n>1?'s':''} deleted`, sBatchDeleted: n => `${n} event${n>1?'s':''} deleted`, nBatchDeleted: n => `${n} note${n>1?'s':''} deleted`,
     nPin: 'Pin to top', nUnpin: 'Unpin', tPinned: 'Pinned — stays on top', tUnpinned: 'Unpinned',
     nEdit: 'Edit note', nCopy: 'Copy text', nCopied: 'Copied to clipboard', nCopyFail: 'Copy failed, please copy manually',
+    /* 【v41】drag-to-reorder（v43: pinned cards can be dragged too — moving one out of the pinned block unpins it） */
+    nDrag: 'Hold and drag to reorder', tDragSaved: 'Order saved', tDragUnpin: 'Unpinned and moved to the new spot',
     mEditNote: 'Edit note', mEditNoteOk: 'Note updated',
     sHoliday: 'Public holiday', sWorkday: 'Make-up workday', satSun: 'Weekend',
     schedExportOkX: n => `Exported ${n} event${n>1?'s':''} (Excel)`, schedExportFail: 'Export failed',
@@ -2797,6 +2825,8 @@ const I = (() => {
     arwUp: w('<path d="M12 19V5M5 12l7-7 7 7"/>'),
     arwDown: w('<path d="M12 5v14M19 12l-7 7-7-7"/>'),
     sortIco: w('<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>'),
+    /* 【v41】拖动抓手：两列竖点，比排序双箭头更直白地表示"可以拖动" */
+    grip: w('<path d="M8.5 7h1.7M13.8 7h1.7M8.5 12h1.7M13.8 12h1.7M8.5 17h1.7M13.8 17h1.7"/>'),
     /* 【v25】竖放手机：横竖屏切换按钮的图标；切到横屏时靠 CSS 整体旋转 90°，
        只用一种形状就能表达两种朝向，无需第二套图标 */
     phone: w('<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.6 18.7h2.8"/>')
@@ -3149,13 +3179,7 @@ const RESKEYS = ['', 'ok', 'rect', 'case'];
 const IRESULT = { '': T('resNone'), ok: T('resOk'), rect: T('resRect'), case: T('resCase') };
 const resName = r => (r && IRESULT[r] !== undefined) ? IRESULT[r] : T('resNone');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-// modified: [v31-P2] 同毫秒批量创建改用 crypto.randomUUID（去掉连字符，保持 id 可作属性值）；旧环境自动降级
-const uid = () => {
-  try {
-    if (window.crypto && typeof window.crypto.randomUUID === 'function') return 'i' + window.crypto.randomUUID().replace(/-/g, ''); // modified
-  } catch (e) {}
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + Math.random().toString(36).slice(2, 7); // modified
-}; // modified
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 /* ---------- 个人事项：分类标签（内置键 + 用户自定义名称，一条事项可挂多个标签） ---------- */
 const PCATKEYS = ['pcat1','pcat2','pcat3','pcat4','pcat5','pcat6','pcat7','pcat8','pcat9'];
@@ -3483,57 +3507,22 @@ const blank = () => ({
   meta: { sample: false, itemsAtExport: 0, lastExport: null, lastOpen: TODAY(), created: Date.now() }
 });
 
-// modified: [v31-P0] 解析/归一化失败时先把原始串隔离留档，绝不静默清空；最多保留最近 3 份
-function quarantineRaw(raw, why) {
-  if (!raw) return;
-  try {
-    const stamp = Date.now();
-    const item = JSON.stringify({ at: stamp, why: why, raw: raw }); // modified
-    localStorage.setItem(KEY + '_corrupt_latest', item); // modified
-    localStorage.setItem(KEY + '_corrupt_' + stamp, item); // modified
-    const keys = []; // modified
-    for (let i = 0; i < localStorage.length; i++) { // modified
-      const k = localStorage.key(i); // modified
-      if (k && k.indexOf(KEY + '_corrupt_') === 0 && k !== KEY + '_corrupt_latest') keys.push(k); // modified
-    }
-    keys.sort().slice(0, Math.max(0, keys.length - 3)).forEach(k => { try { localStorage.removeItem(k); } catch (_) {} }); // modified
-  } catch (_) {}
-}
 function load() {
-  let raw = null;
   try {
-    raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY);
     if (!raw) { S = blank(); S.meta.sample = false; save(); return; }
     const d = JSON.parse(raw);
-    if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('bad shape'); // modified
     S = Object.assign(blank(), d);
-    S.meta = Object.assign(blank().meta, (d.meta && typeof d.meta === 'object') ? d.meta : {}); // modified
+    S.meta = Object.assign(blank().meta, d.meta || {});
     ['tasks','notes','projects','inspects','schedules','personal','study'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
-    try { normalize(); } // modified
-    catch (ne) { // modified
-      quarantineRaw(raw, 'normalize: ' + (ne && ne.message)); // modified
-      try { console.warn('[load] normalize failed; raw data kept as-is', ne); } catch (_) {} // modified
-    }
+    normalize();
   } catch (e) {
-    quarantineRaw(raw, 'parse: ' + (e && e.message)); // modified
     S = blank(); S.meta.sample = false;
     toast(T('tLoadFail'), true);
-    try { console.warn('[load] read failed; original data quarantined', e); } catch (_) {} // modified
   }
 }
 /* 数据兼容：补齐字段、清理指向已删项目的悬空引用 */
 function normalize() {
-  // modified: [v31-P1] 云端/手工导入的脏数据可能含 null 或非对象元素，先剔除再取 id，避免整页白屏
-  ['tasks','notes','projects','inspects','schedules','personal','study'].forEach(k => { // modified
-    S[k] = (Array.isArray(S[k]) ? S[k] : []).filter(x => x && typeof x === 'object' && !Array.isArray(x)); // modified
-  }); // modified
-  // modified: [v31-P1] 非法日期串（云端手改/旧备份）会让 dayDiff 得 NaN、排序与提醒错位；只兜非身份字段
-  // modified: 日程 date 参与业务键、学习 date 参与去重，二者不动，避免清空后误删数据
-  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/; // modified
-  const cleanD = v => (typeof v === 'string' && DATE_RE.test(v)) ? v : ''; // modified
-  S.tasks.forEach(x => { if ('due' in x) x.due = cleanD(x.due); }); // modified
-  S.personal.forEach(x => { if ('due' in x) x.due = cleanD(x.due); }); // modified
-  S.inspects.forEach(x => { ['date','recheck'].forEach(f => { if (f in x) x[f] = cleanD(x[f]); }); }); // modified
   const ids = new Set(S.projects.map(p => p.id));
   /* 【v30】身份与版本戳统一前置：后面的「自愈去重」要靠 updatedAt 决定留哪一条。
      旧版漏了三处：①去重时 updatedAt 还没回填，只能留第一条（等于随机留旧数据）；
@@ -3618,7 +3607,7 @@ function normalize() {
       if (!cur || (x.updatedAt || 0) > (cur.updatedAt || 0)) best.set(d, x);
     });
     const keep = new Set(best.values());
-    S.study = S.study.filter(x => x && x.date && keep.has(x)); // modified
+    S.study = S.study.filter(x => x && x.date && keep.get(x.date) === x);
     S.study.forEach(x => {
       STU_DIMS.forEach(k => { x[k] = Math.min(5, Math.max(0, Number(x[k]) || 0)); });
       x.mins = Math.max(0, Number(x.mins) || 0);
@@ -3634,6 +3623,8 @@ function normalize() {
   /* 【v28】个人事项同样兜底优先级：云端同步或手工导入的记录可能没有 prio，
      而列表渲染里是 PRIO[p.prio].c 直接取值，缺了就会整页抛错变空白 */
   S.personal.forEach(p => { if (!PRIO[p.prio]) p.prio = 4; });
+  /* 【v41】灵感卡片序号：老存档 / 云端老数据没有 order，这里一次补齐，之后拖拽只改被移动的几条 */
+  if (ensureNoteOrder()) save();
 }
 /* 检查任务序号重排：按创建顺序连续编号，删掉中间一条也不会断号 */
 function reseqIns() {
@@ -3644,12 +3635,7 @@ let saveTimer = null;
 function save(instant) {
   const write = () => {
     try { S._savedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); }
-    catch (e) {
-      // modified: [v31-P2] 区分配额/隐私模式，明确告知"内存态还在、先导出备份"
-      const quota = e && (e.name === 'QuotaExceededError' || e.code === 22); // modified
-      toast(quota ? (LANG === 'en' ? 'Storage full: export a backup first; data is still in memory' : '本机存储已满：请先导出备份再清理，数据暂未丢失') : T('tSaveFail'), true); // modified
-      try { console.warn('[save] localStorage write failed', e); } catch (_) {} // modified
-    }
+    catch (e) { toast(T('tSaveFail'), true); }
   };
   if (instant) { clearTimeout(saveTimer); write(); return; }
   clearTimeout(saveTimer); saveTimer = setTimeout(write, 220);
@@ -3661,25 +3647,9 @@ document.addEventListener('visibilitychange', () => {
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return;
     const savedAt = Number(JSON.parse(raw)._savedAt) || 0;
-    if (savedAt > (S._savedAt || 0) + 800) { load(); try { window.__SYNC_RESIG && window.__SYNC_RESIG(); } catch (_) {} render(); } // modified
+    if (savedAt > (S._savedAt || 0) + 800) { load(); render(); }
   } catch (e) {}
 });
-// modified: [v31-N1] StorageEvent：另一标签页写入后即时同步，不必等切回本标签；输入/弹层期间不打断
-let __crossTabTimer = 0; // modified
-window.addEventListener('storage', e => { // modified
-  if (!e || e.key !== KEY || !S || e.newValue == null || document.hidden) return; // modified
-  if (document.querySelector('.mask')) return; // modified
-  const ae = document.activeElement; // modified
-  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return; // modified
-  try { // modified
-    const savedAt = Number(JSON.parse(e.newValue)._savedAt) || 0; // modified
-    if (savedAt <= (S._savedAt || 0) + 800) return; // modified
-  } catch (_) { return; } // modified
-  clearTimeout(__crossTabTimer); // modified
-  __crossTabTimer = setTimeout(() => { // modified
-    try { load(); window.__SYNC_RESIG && window.__SYNC_RESIG(); render(); } catch (_) {} // modified
-  }, 400); // modified
-}); // modified
 /* 【v30】记录总数把日程 / 个人事项 / 学习打卡也算进去：页脚「共 N 条记录」是用户判断
    「云端到底有没有把我全部内容拉回来」的唯一数字，旧口径少算了三张表。 */
 const total = () => S.tasks.length + S.notes.length + S.projects.length + S.inspects.length
@@ -4235,7 +4205,7 @@ function taskRow(k) {
         <span class="pill ${TSSTAT[stt].c}">${TSSTAT[stt].n}</span>
         <span class="pill ${PRIO[k.prio].c}">${PRIO[k.prio].n}</span>
         ${k.cat ? `<span class="pill gray">${catName(k.cat)}</span>` : ''}
-        <span class="pill ${od?'red':(k.done?'gray':'cyan')}">${k.done ? esc(T('doneAt', k.doneAt?clock(k.doneAt):'')) : esc(human(k.due))}</span> <!-- // modified -->
+        <span class="pill ${od?'red':(k.done?'gray':'cyan')}">${k.done ? T('doneAt', k.doneAt?clock(k.doneAt):'') : human(k.due)}</span>
         ${pn ? `<button class="pill proj-link" data-act="filter-proj" data-id="${k.pid}" title="${T('filterByProj')}">${I.proj}${esc(pn)}</button>` : ''}
         ${k.rolls ? `<span class="pill warn">${T('rollsPill', k.rolls)}</span>` : ''}
         ${k.carried === TODAY() && !k.done ? `<span class="pill gray">${T('carriedPill')}</span>` : ''}
@@ -4255,7 +4225,7 @@ function groupedList(arr) {
     const wd = d ? WD[new Date(d+'T00:00:00').getDay()] : '';
     return `<div class="dgroup">
       <div class="dgroup-h">
-        <span class="dg-d">${d ? esc(human(d)) : T('noDue')}</span> <!-- // modified -->
+        <span class="dg-d">${d ? human(d) : T('noDue')}</span>
         ${d ? `<span class="dg-x">${d.replace(/-/g,'/')} · ${wd}</span>` : ''}
         <span class="dg-n">${T('groupCount', ks.length)}</span>
       </div>
@@ -4705,7 +4675,7 @@ function personalRow(k) {
       <div class="it-meta">
         <span class="pill ${PRIO[k.prio].c}">${PRIO[k.prio].n}</span>
         ${pcatNames(k.cat).map(n => `<span class="pill gray">${esc(n)}</span>`).join('')}
-        <span class="pill ${od?'red':(k.done?'gray':'cyan')}">${k.done ? esc(T('pDoneAt', k.doneAt?clock(k.doneAt):'')) : esc(human(k.due))}</span> <!-- // modified -->
+        <span class="pill ${od?'red':(k.done?'gray':'cyan')}">${k.done ? T('pDoneAt', k.doneAt?clock(k.doneAt):'') : human(k.due)}</span>
         ${k.rolls ? `<span class="pill warn">${T('rollsPill', k.rolls)}</span>` : ''}
       </div>
       ${k.note ? `<div style="font-size:12.5px;color:var(--text-3);margin-top:3px;white-space:pre-wrap;word-break:break-word">${esc(k.note)}</div>` : ''}</div>
@@ -4784,7 +4754,7 @@ function openPersonalEdit(id) {
     <div class="f" style="margin-bottom:10px"><label>${T('pLblTitle')}</label><input type="text" id="pe_title" value="${esc(k.title)}" maxlength="140"></div>
     <div class="form" style="margin-bottom:10px">
       <div class="f" style="flex:0 0 130px"><label>${T('pLblPrio')}</label><select id="pe_prio">${Object.entries(PRIO).map(([v,p])=>`<option value="${v}"${Number(k.prio)===Number(v)?' selected':''}>${p.n}</option>`).join('')}</select></div>
-      <div class="f" style="flex:1 1 150px;max-width:190px"><label>${T('pLblDue')}</label><input type="date" id="pe_due" value="${esc(k.due||'')}"></div> <!-- // modified -->
+      <div class="f" style="flex:1 1 150px;max-width:190px"><label>${T('pLblDue')}</label><input type="date" id="pe_due" value="${k.due||''}"></div>
     </div>
     <div class="f" style="margin-bottom:12px"><label>${T('pLblCat')}</label>${pcatPicker('pe_cat', k.cat)}</div>
     <div class="f" style="margin-bottom:16px"><label>${T('pLblNote')}</label><textarea id="pe_note" rows="3" maxlength="600">${esc(k.note||'')}</textarea></div>
@@ -4813,7 +4783,7 @@ function relDatePill(d) {
   if (n === 1) return `<span class="pill rel">${T('relTmr')}</span>`;
   if (n < 0) return `<span class="pill rel past">${T('relPast', -n)}</span>`;
   if (n <= 7) return `<span class="pill rel">${T('relIn', n)}</span>`;
-  return `<span class="pill gray">${esc(String(d).slice(5).replace('-', '/'))}</span>`; // modified
+  return `<span class="pill gray">${d.slice(5).replace('-', '/')}</span>`;
 }
 function schedRow(s) {
   const col = SCATCOLOR[s.cat] || '#888';
@@ -4954,14 +4924,14 @@ function openSchedEdit(id, prefill) {
     ${seriesN ? `<p style="margin:0 0 12px;font-size:12.5px">${T('sSeriesEditHint', seriesN)}</p>` : ''}
     <div class="f" style="margin-bottom:10px"><label>${T('sLblTitle')}</label><input type="text" id="s_title" value="${esc(d.title||'')}" maxlength="120" placeholder="${T('phSched')}"></div>
     <div class="form" style="margin-bottom:10px">
-      <div class="f" style="flex:1 1 140px"><label>${T('sLblDate')}</label><input type="date" id="s_date" value="${esc(d.date||TODAY())}"></div> <!-- // modified -->
+      <div class="f" style="flex:1 1 140px"><label>${T('sLblDate')}</label><input type="date" id="s_date" value="${d.date||TODAY()}"></div>
       ${x ? '' : `<div class="f" style="flex:1 1 140px"><label>${T('sLblUntil')}</label><input type="date" id="s_until" value=""></div>`}
       <label class="ckl" style="align-self:flex-end;padding-bottom:8px"><input type="checkbox" id="s_allday" ${d.allday?'checked':''}>${T('sAllday')}</label>
     </div>
     ${x ? '' : `<p style="margin:-2px 0 12px;font-size:12px">${T('sUntilHint')}</p>`}
     <div class="form" style="margin-bottom:10px">
-      <div class="f" style="flex:1 1 120px"><label>${T('sLblTime')}</label><input type="time" id="s_time" value="${esc(d.time||'')}"></div> <!-- // modified -->
-      <div class="f" style="flex:1 1 120px"><label>${T('sLblEnd')}</label><input type="time" id="s_end" value="${esc(d.end||'')}"></div> <!-- // modified -->
+      <div class="f" style="flex:1 1 120px"><label>${T('sLblTime')}</label><input type="time" id="s_time" value="${d.time||''}"></div>
+      <div class="f" style="flex:1 1 120px"><label>${T('sLblEnd')}</label><input type="time" id="s_end" value="${d.end||''}"></div>
       <div class="f grow"><label>${T('sLblCat')}</label><select id="s_cat">${SCATKEYS.map(c=>`<option value="${c}"${d.cat===c?' selected':''}>${SCAT[c].n}</option>`).join('')}</select></div>
     </div>
     <div class="f" style="margin-bottom:16px"><label>${T('sLblNote')}</label><textarea id="s_note" maxlength="400" style="width:100%" placeholder="${T('sLblNote')}">${esc(d.note||'')}</textarea></div>
@@ -5024,9 +4994,10 @@ function noteCard(n) {
   const pick = ui.batchN
     ? `<button class="chk pick${ui.selN.has(n.id)?' on':''}" data-act="nsel" data-id="${n.id}" aria-label="${T('batchTasks')}">${I.check}</button>`
     : '';
-  return `<div class="note${n.pin?' pinned':''}">
+  return `<div class="note${n.pin?' pinned':''}" data-nid="${n.id}">
     ${pick}
     <div class="note-ops">
+      <button class="ico-btn note-grip" data-grip="${n.id}" title="${T('nDrag')}" aria-label="${T('nDrag')}">${I.grip}</button>
       <button class="ico-btn${n.pin?' on':''}" data-act="note-pin" data-id="${n.id}" title="${n.pin?T('nUnpin'):T('nPin')}">${I.pin}</button>
       <button class="ico-btn" data-act="note-edit" data-id="${n.id}" title="${T('nEdit')}">${I.edit}</button>
       <button class="ico-btn" data-act="note-copy" data-id="${n.id}" title="${T('nCopy')}">${I.copy}</button>
@@ -5468,7 +5439,7 @@ function stuFormHtml() {
     <div class="card-b"><form id="stuForm">
       <div class="form" style="margin-bottom:10px">
         <div class="f f-due"><label>${T('stuLblDate')}</label><input type="date" id="sDate" value="${esc(d)}" max="${TODAY()}" required></div>
-        <div class="f f-w150"><label>${T('stuLblMin')}</label><input type="number" id="sMin" min="0" max="1440" step="5" value="${esc(rec ? rec.mins : '')}" placeholder="60"></div> <!-- // modified -->
+        <div class="f f-w150"><label>${T('stuLblMin')}</label><input type="number" id="sMin" min="0" max="1440" step="5" value="${rec ? rec.mins : ''}" placeholder="60"></div>
         <div class="f f-prio"><label>${T('stuLblScore')}</label><select id="sScore">
           ${[0,1,2,3,4,5].map(n => `<option value="${n}"${(rec ? rec.score : 0) === n ? ' selected' : ''}>${n || '—'}</option>`).join('')}
         </select></div>
@@ -5568,8 +5539,8 @@ function stuRecentHtml() {
           ${x.summary ? `<br><span style="color:var(--text-3);font-size:12px">${esc(x.summary.slice(0, 70))}${x.summary.length > 70 ? '…' : ''}</span>` : ''}
         </div>
         <div style="display:flex;gap:6px;flex:0 0 auto">
-          <button class="btn btn-sm" data-act="stu-load" data-d="${esc(x.date)}">${T('stuLoad')}</button> <!-- // modified -->
-          <button class="btn btn-sm btn-danger" data-act="stu-del" data-d="${esc(x.date)}">${T('stuDel')}</button> <!-- // modified -->
+          <button class="btn btn-sm" data-act="stu-load" data-d="${x.date}">${T('stuLoad')}</button>
+          <button class="btn btn-sm btn-danger" data-act="stu-del" data-d="${x.date}">${T('stuDel')}</button>
         </div>
       </div>`).join('')}</div></div>`;
 }
@@ -5658,9 +5629,50 @@ async function delStudy(date) {
   save(true); render();
   toast(T('stuDeleted'));
 }
+/* ================= 【v41】灵感卡片自由排序 =================
+   顺序口径：置顶优先 → 人工序号 order（步长 1000 的稀疏值），**排序不看创建时间**。
+   卡片下方的时间只是留个记录，拖好的位置不会被时间顶回去（v43 明确去掉时间兜底）。
+   为什么用稀疏序号而不是重排 1..n：拖拽只需改被移动的那几张，序号之间永远有空位，
+   以后在任意两张之间插入都不用整体重编号。
+   order 走云端「排序」数字列（灵感表 v41 新增），换设备顺序一致；
+   老数据没有该值时由 ensureNoteOrder 一次性补号，补完就不再依赖时间。 */
+const NOTE_STEP = 1000;
+const noteHasOrder = n => typeof n.order === 'number' && isFinite(n.order);
+const noteOrderVal = n => noteHasOrder(n) ? n.order : 1e15;
+function noteSort(a, b) {
+  return ((b.pin ? 1 : 0) - (a.pin ? 1 : 0)) || (noteOrderVal(a) - noteOrderVal(b));
+}
+/* 补齐缺失序号：整表都缺 → 按当前视觉顺序整体编号（升级后的第一次）；
+   只缺一部分 → 缺的排在已有序号之后，按创建时间降序。返回是否改动过。 */
+function ensureNoteOrder() {
+  const arr = S.notes;
+  if (!arr.length) return false;
+  let has = 0;
+  arr.forEach(n => { if (noteHasOrder(n)) has++; });
+  if (has === arr.length) return false;
+  if (!has) {
+    arr.slice().sort((a, b) => ((b.pin ? 1 : 0) - (a.pin ? 1 : 0)) || ((b.createdAt || 0) - (a.createdAt || 0)))
+      .forEach((n, i) => { n.order = (i + 1) * NOTE_STEP; });
+  } else {
+    let max = 0;
+    arr.forEach(n => { if (noteHasOrder(n) && n.order > max) max = n.order; });
+    arr.filter(n => !noteHasOrder(n))
+      .sort((a, b) => ((b.createdAt || 0) - (a.createdAt || 0)))
+      .forEach((n, i) => { n.order = max + (i + 1) * NOTE_STEP; });
+  }
+  return true;
+}
+/* 新记事落位：排在非置顶区最前（沿用旧行为「新记在最上面」）。
+   0 是云端「排序」列的默认值＝"没有序号"，所以跳过 0 不用，免得新记事读回来变没号。 */
+function noteTopOrder() {
+  let min = null;
+  S.notes.forEach(n => { if (noteHasOrder(n) && (min === null || n.order < min)) min = n.order; });
+  const v = (min === null ? NOTE_STEP : min) - NOTE_STEP;
+  return v === 0 ? -NOTE_STEP : v;
+}
 function vNotes() {
   const tags = allTags(), q = ui.noteQ.trim().toLowerCase();
-  let arr = S.notes.slice().sort((a,b) => ((b.pin?1:0)-(a.pin?1:0)) || (b.createdAt - a.createdAt));
+  let arr = S.notes.slice().sort(noteSort);
   if (ui.tagFilter) arr = arr.filter(n => (n.tags||[]).includes(ui.tagFilter));
   if (q) arr = arr.filter(n => n.text.toLowerCase().includes(q) || (n.tags||[]).join(' ').toLowerCase().includes(q));
   return head(T('notesHead'), T('notesSub', S.notes.length, tags.length))
@@ -5761,7 +5773,7 @@ function projTasksBlock(p) {
       return `<div class="pt-i">
         <button class="pt-chk" data-act="toggle" data-id="${k.id}" title="${T('ttComplete')}">${I.check}</button>
         <span class="pt-n">${esc(k.title)}</span>
-        <span class="pt-d${od?' od':''}">${esc(human(k.due))}</span></div>`; // modified
+        <span class="pt-d${od?' od':''}">${human(k.due)}</span></div>`;
     }).join('')}${more > 0 ? `<button class="pt-more" data-act="filter-proj" data-id="${p.id}">${T('ptMore', more)}</button>` : ''}</div>`
     : `<div class="pt-done">${I.ok}<span>${T('ptAllDone', g.total)}</span></div>`}
   </div>`;
@@ -5958,18 +5970,14 @@ function importBackupFile(file) {
     try {
       const data = JSON.parse(String(fr.result));
       const looksOk = data && typeof data === 'object' &&
-        ['tasks', 'personal', 'schedules', 'notes', 'projects', 'inspects', 'study'].some(k => Array.isArray(data[k])); // modified
+        ['tasks', 'personal', 'schedules', 'notes', 'projects', 'inspects'].some(k => Array.isArray(data[k]));
       if (!looksOk) { toast(T('bkImportFail'), true); return; }
-      // modified: [v31-P1] 补 tombStudy；导入后补 meta/数组校验并走 normalize，旧备份缺字段不再白屏
-      const tk = { tombSched: S.tombSched, tombTask: S.tombTask, tombProj: S.tombProj, tombNote: S.tombNote, tombIns: S.tombIns, tombPers: S.tombPers, tombStudy: S.tombStudy }; // modified
+      const tk = { tombSched: S.tombSched, tombTask: S.tombTask, tombProj: S.tombProj, tombNote: S.tombNote, tombIns: S.tombIns, tombPers: S.tombPers };
       S = Object.assign(blank(), data);
-      S.meta = Object.assign(blank().meta, (data.meta && typeof data.meta === 'object') ? data.meta : {}); // modified
-      ['tasks','notes','projects','inspects','schedules','personal','study'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; }); // modified
       /* 本地未推送的删除墓碑并入（时间取最新），避免刚删的条目被云端旧数据"复活" */
-      ['tombSched','tombTask','tombProj','tombNote','tombIns','tombPers','tombStudy'].forEach(k => { // modified
+      ['tombSched','tombTask','tombProj','tombNote','tombIns','tombPers'].forEach(k => {
         S[k] = Object.assign({}, S[k] || {}, tk[k] || {});
       });
-      try { normalize(); } catch (ne) { try { console.warn('[import] normalize', ne); } catch (_) {} } // modified
       save(true); render();
       toast(T('bkImported', total()));
     } catch (e) { toast(T('bkImportFail'), true); }
@@ -5977,21 +5985,7 @@ function importBackupFile(file) {
   fr.onerror = () => toast(T('bkImportFail'), true);
   fr.readAsText(file);
 }
-// modified: [v31-N2] 读取最近一份隔离备份，供「数据说明」页下载自救
-function corruptBackup() {
-  try {
-    const raw = localStorage.getItem(KEY + '_corrupt_latest'); // modified
-    if (!raw) return null; // modified
-    const o = JSON.parse(raw); // modified
-    return (o && typeof o.raw === 'string' && o.raw) ? o : null; // modified
-  } catch (e) { return null; } // modified
-}
 function vBackup() {
-  // modified: [v31-N2] 检测到隔离备份时给一条可见、可下载的恢复通道
-  const cb = corruptBackup(); // modified
-  const cbHtml = !cb ? '' : `<div class="card"><div class="card-h">${I.alert}<h2>${LANG === 'en' ? 'Corrupted data backup' : '检测到损坏数据备份'}</h2></div> <!-- // modified -->
-    <div class="card-b"><p style="color:var(--warn);font-size:13px;line-height:1.8">${LANG === 'en' ? 'The last load failed. The original data was preserved; download it before deciding whether to restore.' : '上次读取本地数据失败，原始内容已自动留档（不会被自动覆盖）。建议先下载留存，检查后再决定是否需要恢复。'}</p> <!-- // modified -->
-    <button class="btn" data-act="bk-corrupt-dl">${I.down}${LANG === 'en' ? 'Download backup' : '下载损坏备份'}</button></div></div>`; // modified
   const diagHtml = !DIAG
     ? `<div class="diag-note">${T('diagDesc')}</div>`
     : DIAG.running
@@ -6032,8 +6026,7 @@ function vBackup() {
       </div></div></div>`
   + `<div class="card"><div class="card-h">${I.shield}<h2>${T('diagTitle')}</h2>
       <div class="sp"><button class="btn btn-sm" data-act="diag-run">${I.search}${T('diagBtn')}</button></div></div>
-      <div class="card-b">${diagHtml}</div></div>`
-  + cbHtml; // modified
+      <div class="card-b">${diagHtml}</div></div>`;
 }
 
 /* ================= 交互 ================= */
@@ -6504,12 +6497,6 @@ async function act(a, el) {
     case 'bk-export': { exportBackup(); return; }
     case 'bk-import': { const bf = $('bkFile'); if (bf) bf.click(); else toast(T('tNeedFile'), true); return; }
     case 'diag-run': { runCloudDiag(); return; }
-    case 'bk-corrupt-dl': { // modified: [v31-N2] 下载隔离的原始损坏数据
-      const cb = corruptBackup(); // modified
-      if (!cb) { toast(T('bkImportFail'), true); return; } // modified
-      downloadText('涨潮归_损坏数据备份_' + new Date(cb.at || Date.now()).toISOString().slice(0, 10) + '.json', cb.raw, 'application/json;charset=utf-8'); // modified
-      return; // modified
-    }
 
     case 'wipe': {
       if (!await confirmBox(T('mWipeTitle'), T('mWipeBody'), T('mWipeOk'), true)) return;
@@ -6517,8 +6504,7 @@ async function act(a, el) {
       tombSchedules(S.schedules);
       tombItems('tombTask', S.tasks); tombItems('tombProj', S.projects);
       tombItems('tombNote', S.notes); tombItems('tombIns', S.inspects); tombItems('tombPers', S.personal);
-      tombItems('tombStudy', S.study); // modified: [v31-P1] 清空时学习打卡也要登记墓碑，否则云端旧行会复活
-      const tk = { tombSched: S.tombSched, tombTask: S.tombTask, tombProj: S.tombProj, tombNote: S.tombNote, tombIns: S.tombIns, tombPers: S.tombPers, tombStudy: S.tombStudy }; // modified
+      const tk = { tombSched: S.tombSched, tombTask: S.tombTask, tombProj: S.tombProj, tombNote: S.tombNote, tombIns: S.tombIns, tombPers: S.tombPers };
       exitBatch('t'); exitBatch('s'); exitBatch('n'); exitBatch('p'); exitBatch('i');
       S = blank(); Object.assign(S, tk); S.meta.sample = false; save(true); ui.view = 'tasks'; render(); toast(T('tWiped'));
       return;
@@ -6537,7 +6523,7 @@ function openTaskEdit(id) {
       <div class="f grow"><label>${T('lblPrio')}</label><select id="et_prio">
         ${Object.entries(PRIO).map(([v,p]) => `<option value="${v}"${Number(k.prio)===Number(v)?' selected':''}>${p.n}${LANG==='en'?` (${p.s})`:`（${p.s}）`}</option>`).join('')}
       </select></div>
-      <div class="f grow"><label>${T('lblDue')}</label><input type="date" id="et_due" value="${esc(k.due || '')}"></div> <!-- // modified -->
+      <div class="f grow"><label>${T('lblDue')}</label><input type="date" id="et_due" value="${k.due || ''}"></div>
     </div>
     <div class="form" style="margin-bottom:11px">
       <div class="f grow"><label>${T('lblCat')}</label><select id="et_cat">
@@ -6626,8 +6612,8 @@ function openInsEdit(id) {
         ${IPROGKEYS.map(k => `<option value="${k}"${x.prog === k ? ' selected' : ''}>${IPROG[k].n}</option>`).join('')}</select></div>
     </div>
     <div class="form" style="margin-bottom:10px">
-      <div class="f grow"><label>${T('lblInsDate')}</label><input type="date" id="ei_date" value="${esc(x.date || '')}"></div> <!-- // modified -->
-      <div class="f grow"><label>${T('lblRecheck')}</label><input type="date" id="ei_recheck" value="${esc(x.recheck || '')}"></div> <!-- // modified -->
+      <div class="f grow"><label>${T('lblInsDate')}</label><input type="date" id="ei_date" value="${x.date || ''}"></div>
+      <div class="f grow"><label>${T('lblRecheck')}</label><input type="date" id="ei_recheck" value="${x.recheck || ''}"></div>
     </div>
     <div class="form" style="margin-bottom:10px">
       <div class="f grow"><label>${T('lblInsResult')}</label><select id="ei_result">
@@ -6785,8 +6771,8 @@ function vSearch() {
     .map(([v,k]) => `<option value="${v}"${s.range===v?' selected':''}>${T(k)}</option>`).join('');
   const customDates = s.range === 'custom'
     ? `<div class="form" style="margin-top:10px">
-        <div class="f grow"><label>${T('searchStart')}</label><input type="date" id="sStart" value="${esc(s.start||'')}"></div> <!-- // modified -->
-        <div class="f grow"><label>${T('searchEnd')}</label><input type="date" id="sEnd" value="${esc(s.end||'')}"></div> <!-- // modified -->
+        <div class="f grow"><label>${T('searchStart')}</label><input type="date" id="sStart" value="${s.start||''}"></div>
+        <div class="f grow"><label>${T('searchEnd')}</label><input type="date" id="sEnd" value="${s.end||''}"></div>
       </div>` : '';
   const form = `<div class="card"><div class="card-h">${I.search}<h2>${T('searchHead')}</h2>
       <span class="hint">${T('searchSub')}</span></div><div class="card-b">
@@ -7027,7 +7013,7 @@ function bind() {
     const v = $('nText').value.trim();
     if (!v) { toast(T('tNeedContent'), true); return; }
     const tags = ($('nTags').value || '').split(/[,，;；\s]+/).map(x => x.replace(/^#/, '').trim()).filter(Boolean).slice(0, 6);
-    S.notes.unshift({ id: uid(), text: v, tags: [...new Set(tags)], createdAt: Date.now(), updatedAt: Date.now() });
+    S.notes.unshift({ id: uid(), text: v, tags: [...new Set(tags)], createdAt: Date.now(), updatedAt: Date.now(), order: noteTopOrder() });
     save(true); render(); toast(T('tNoted'));
     setTimeout(() => { const i = $('nText'); if (i) i.focus(); }, 40);
   };
@@ -7685,7 +7671,6 @@ var CloudSync = (function () {
   var T = [];          /* 每张表的运行态 */
   var tmap = {};
   var timer = null;
-  var deferTimer = 0; // modified: [v31-P1] 输入/弹层期间合并结果的延后重绘计时器
 
   /* ---------- 基础工具 ---------- */
   function gv(row, k) {
@@ -7707,11 +7692,7 @@ var CloudSync = (function () {
     var all = [], cursor = null, guard = 0;
     (function page() {
       if (guard++ > MAXP) { cb(all); return; }
-      // modified: [v31-P1] SDK 同步抛错会打断整条启动链，后续 6 张表将永不再拉取
-      let pr; // modified
-      try { pr = db.query({ databaseId: dbId, pageSize: PAGE, startCursor: cursor }); } // modified
-      catch (err) { cb(null); return; } // modified
-      Promise.resolve(pr).then(function (r) { // modified
+      db.query({ databaseId: dbId, pageSize: PAGE, startCursor: cursor }).then(function (r) {
         var rs = (r && r.results) || [];
         all = all.concat(rs);
         var next = r && r.nextCursor;
@@ -7739,11 +7720,9 @@ var CloudSync = (function () {
 
   /* 云端行 → 本地对象 */
   function rowOf(cfg, row) {
-    // modified: [v31-P1] 云端「本地ID」列可被手工编辑，直接写进 data-id 等属性会造成属性注入；入口白名单清洗
-    var lid = String(gv(row, '本地ID') || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 64); // modified
-    var rid = recId(row); // modified
+    var lid = gv(row, '本地ID') || '';
     var x = cfg.rowToItem(row, gv);
-    x.id = lid || ('leg_' + String(rid).replace(/[^A-Za-z0-9_\-]/g, '')); // modified
+    x.id = lid || ('leg_' + recId(row));
     x._lid = lid;
     x.updatedAt = Number(gv(row, '更新时间')) || 0;
     x._del = gv(row, '已删除') === true;
@@ -7753,7 +7732,7 @@ var CloudSync = (function () {
   function propsOf(cfg, x) {
     var p = cfg.itemToProps(x);
     p['本地ID'] = { text: x.id };
-    p['更新时间'] = { number: Number(x.updatedAt) || Date.now() }; // modified
+    p['更新时间'] = { number: x.updatedAt || Date.now() };
     p['已删除'] = { checkbox: false };
     return p;
   }
@@ -7863,12 +7842,7 @@ var CloudSync = (function () {
 
     var after = safeSnap(cfg);
     if (t) t.sig = after;                /* 先认账：拉下来的内容不再当成新改动推回去 */
-    if (before !== after) { // modified
-      save(); // modified
-      // modified: [v31-P1] 正在输入/弹层打开时不整页重绘（会失焦丢字），数据已合并，空闲后补一次重绘
-      if (visible()) render(); // modified
-      else { clearTimeout(deferTimer); deferTimer = setTimeout(function () { try { if (visible()) render(); } catch (_) {} }, 900); } // modified
-    }
+    if (before !== after) { save(); render(); }
     if (needPush) { var tt = tmap[cfg.dbId]; if (tt) tt.dirty = true; }
   }
 
@@ -7954,7 +7928,6 @@ var CloudSync = (function () {
         });
       } catch (e) {
         try { console.warn('[sync] push ' + cfg.dbId, e); } catch (_) {}
-        finished = true; // modified: [v31-P2] 异常分支封口，迟到的异步回调不得再改写 t.sig 吞掉待推送改动
         t.pushing = false;
         retry();
       }
@@ -8049,11 +8022,9 @@ var CloudSync = (function () {
       return T;
     },
     pullAll: function () { T.forEach(function (t) { pull(t); }); },
-    pushAll: function () { T.forEach(function (t) { t.dirty = true; }); schedule(200); },
-    resig: function () { T.forEach(function (t) { t.sig = safeSnap(t.cfg); }); } // modified: [v31-P2] 跨标签载入后重新认账，避免把别人的改动误判成本地改动全表回推
+    pushAll: function () { T.forEach(function (t) { t.dirty = true; }); schedule(200); }
   };
 })();
-if (CloudSync) { try { window.__SYNC_RESIG = CloudSync.resig; } catch (e) {} } // modified
 
 /* ---- 任务表（云端列：标题/优先级/截止日期/是否完成/所属项目/创建日期；分类·汇报·顺延为本地字段） ---- */
 CloudSync && CloudSync.table({
@@ -8112,7 +8083,7 @@ CloudSync && CloudSync.table({
   snap: function (p) { return [p.id, p.name, p.stage, p.next, p.blocker, p.status, p.remoteId || '', p.updatedAt || 0]; }
 });
 
-/* ---- 灵感速记表（置顶 pin 为本地字段） ---- */
+/* ---- 灵感速记表（置顶 pin 为本地字段；【v41】人工排序 order 走云端「排序」列） ---- */
 CloudSync && CloudSync.table({
   dbId: 'DiGbyhgCItN5hToHGdCHTc', tombKey: 'tombNote',
   arr: function () { return S.notes; }, setArr: function (a) { S.notes = a; },
@@ -8121,16 +8092,28 @@ CloudSync && CloudSync.table({
   rowToItem: function (row, g) {
     var d = g(row, '日期') ? String(g(row, '日期')).slice(0, 10) : '';
     var tags = g(row, '标签') ? String(g(row, '标签')).split(/[,，]/).map(function (t) { return t.trim(); }).filter(Boolean) : [];
-    return { text: g(row, '内容') || '', tags: tags, createdAt: d ? Date.parse(d) || Date.now() : Date.now(), pin: false };
+    /* 序号 0 / 空 = 老数据（v41 之前写的行，number 列默认 0），交给 ensureNoteOrder 统一补号；
+       负数合法（新增记事取「最小值 - 1000」会走到负数），所以判据是"非 0"而不是"大于 0" */
+    var ord = Number(g(row, '排序'));
+    return {
+      text: g(row, '内容') || '', tags: tags, createdAt: d ? Date.parse(d) || Date.now() : Date.now(),
+      pin: false, order: (isFinite(ord) && ord !== 0) ? ord : null
+    };
   },
   itemToProps: function (n) {
     return {
       '日期': { date: n.createdAt ? new Date(n.createdAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10) },
-      '内容': { text: n.text || '' }, '标签': { text: (n.tags || []).join(',') }, '备注': { text: '' }
+      '内容': { text: n.text || '' }, '标签': { text: (n.tags || []).join(',') },
+      '排序': { number: Number(n.order) || 0 }, '备注': { text: '' }
     };
   },
-  adopt: function (ex, rx) { ex.text = rx.text; ex.tags = rx.tags; },
-  snap: function (n) { return [n.id, n.text, (n.tags || []).join(','), !!n.pin, n.remoteId || '', n.updatedAt || 0]; }
+  adopt: function (ex, rx) {
+    ex.text = rx.text; ex.tags = rx.tags;
+    if (rx.order != null) ex.order = rx.order;   /* 云端有号才覆盖；老行没号时保留本地排好的位置 */
+  },
+  /* 拉取后若有新到/老行缺号，就地补一次（不额外推送，等下次任意改动顺带上行） */
+  afterMerge: function () { ensureNoteOrder(); },
+  snap: function (n) { return [n.id, n.text, (n.tags || []).join(','), !!n.pin, Number(n.order) || 0, n.remoteId || '', n.updatedAt || 0]; }
 });
 
 /* ---- 检查任务表（序号 seq 由本地重排，不参与 LWW） ---- */
@@ -8321,6 +8304,227 @@ document.addEventListener('keydown', e => {
 pomoRestore();
 setInterval(pomoTick, 1000);
 pomoTick();
+
+/* ================= 【v41】灵感速记卡片拖拽排序 =================
+   入口：① 鼠标按住卡片任意空白处拖动（位移 >6px 才启动，点按仍是原来的点击语义）；
+        ② 任意设备按卡片右上角的抓手拖（触屏唯一入口：整卡长按会被浏览器当成选字/滚屏）。
+   过程：拖动元素升成 fixed 浮层且 pointer-events:none，原位插一条 .note-ph 虚线占位；
+        指针移动时把占位插到命中卡片的前/后 —— 同一行比左右、换行比上下，
+        所以网格里「前后左右」都能落位。
+   收尾：按 .notes 里卡片的 DOM 顺序，把「可见卡片的旧序号集合」重新分配：
+        只改被移动的那几条，筛选/搜索时没显示出来的卡片序号保持不动。
+   保护：① 置顶卡片不参与拖动（它永远排最前，拖了会"弹回"，容易被当成坏掉）；
+        ② 批量选择模式下禁用（点卡片是勾选）；
+        ③ 拖动途中若云端拉取触发重绘使元素脱离文档，直接放弃本次拖动、不写数据。 */
+var noteDrag = null;
+
+/* 触屏拖拽期间禁止页面滚动（否则手指一动就变成滚屏，卡片跟不上） */
+function noteTouchBlock(e) { if (e && e.cancelable) e.preventDefault(); }
+
+/* 指针位置下的目标卡片。
+   务必跳过「拖拽浮层」和「虚线占位」：占位符就插在指针常停的地方，
+   若被它挡住，elementFromPoint 会一直返回它 → 落位判定卡死（拖到最后落不下去就是这个原因）。
+   elementsFromPoint 拿整摞元素逐个往下剥，只有它不可用（老引擎/jsdom）时才退回单点命中。 */
+function noteDropHit(x, y) {
+  var list = null;
+  try { if (typeof document.elementsFromPoint === 'function') list = document.elementsFromPoint(x, y); } catch (e) { list = null; }
+  if (!list || !list.length) {
+    var one = null;
+    try { one = document.elementFromPoint(x, y); } catch (e) { return null; }
+    list = one ? [one] : [];
+  }
+  for (var i = 0; i < list.length; i++) {
+    var el = list[i];
+    if (!el || !el.closest) continue;
+    if (el.classList && (el.classList.contains('note-ph') || el.classList.contains('note-drag'))) continue;
+    var card = el.closest('.note[data-nid]');
+    if (card && !(noteDrag && card === noteDrag.el)) return card;
+  }
+  return null;
+}
+
+/* 没命中任何卡片时的兜底：取离指针最近的一张，按指针在它中心的上/下/左右决定插在前后。
+   拖到最后一行下方、最后一行右侧空白、甚至列表外面，都是靠这里落位。 */
+function noteNearestCard(x, y, skip) {
+  var box = noteDrag && noteDrag.ph ? noteDrag.ph.parentNode : null;
+  if (!box) return null;
+  var cs = box.querySelectorAll('.note[data-nid]'), best = null, bestD = Infinity;
+  for (var i = 0; i < cs.length; i++) {
+    var el = cs[i];
+    if (el === skip) continue;
+    var r = el.getBoundingClientRect();
+    if (!r.width && !r.height) continue;
+    var dx = x < r.left ? r.left - x : (x > r.right ? x - r.right : 0);
+    var dy = y < r.top ? r.top - y : (y > r.bottom ? y - r.bottom : 0);
+    var d = dx * dx + dy * dy;
+    if (d < bestD) { bestD = d; best = el; }
+  }
+  return best;
+}
+
+function noteDragBegin(x, y) {
+  var st = noteDrag;
+  if (!st || st.active) return;
+  var el = st.el, r = el.getBoundingClientRect();
+  if (!el.isConnected || !r.width || !r.height) return;
+  st.active = true; st.lx = x; st.ly = y;
+  st.ox = x - r.left; st.oy = y - r.top;
+  var ph = document.createElement('div');
+  ph.className = 'note-ph';
+  ph.style.height = Math.round(r.height) + 'px';
+  el.parentNode.insertBefore(ph, el.nextSibling);
+  st.ph = ph;
+  el.classList.add('note-drag');
+  el.style.width = Math.round(r.width) + 'px';
+  el.style.height = Math.round(r.height) + 'px';
+  el.style.left = Math.round(r.left) + 'px';
+  el.style.top = Math.round(r.top) + 'px';
+  document.body.classList.add('note-dragging');
+  document.addEventListener('touchmove', noteTouchBlock, { passive: false });
+  st.raf = setInterval(noteAutoScroll, 16);
+  noteDragMove(x, y);
+}
+
+function noteDragMove(x, y) {
+  var st = noteDrag;
+  if (!st || !st.active || !st.el) return;
+  st.lx = x; st.ly = y;
+  if (!st.el.isConnected) { noteDragFinish(false); return; }
+  var left = parseFloat(st.el.style.left) || 0, top = parseFloat(st.el.style.top) || 0;
+  /* 位移写进 CSS 变量，由 .note-drag 的 transform 消费：鼠标每动一次只改两个自定义属性，
+     不重算整条 transform 字符串，也顺带压住了 hover 的位移效果 */
+  st.el.style.setProperty('--note-dx', Math.round(x - st.ox - left) + 'px');
+  st.el.style.setProperty('--note-dy', Math.round(y - st.oy - top) + 'px');
+  /* 命中卡片优先；指针落在卡片之间的空隙、最后一行下方、列表外侧时，退到「最近那张」兜底，
+     否则拖到末尾会一直停在上一次的位置（表现为"拖到最后没反应"） */
+  var card = noteDropHit(x, y) || noteNearestCard(x, y, st.el);
+  if (!card || !st.ph) return;
+  var r = card.getBoundingClientRect();
+  var dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+  /* 指针在目标下半区 → 落在它后面；跟它同一水平带（同一行）→ 比左右 */
+  var after = dy > 0 || (Math.abs(dy) <= r.height * 0.35 && dx > 0);
+  var placed = after ? (st.ph.previousSibling === card) : (st.ph.nextSibling === card);
+  if (!placed) card.parentNode.insertBefore(st.ph, after ? card.nextSibling : card);
+}
+
+/* 指针贴近视口上下边缘时自动滚屏；滚完重判目标（内容动了，落位点也跟着变） */
+function noteAutoScroll() {
+  var st = noteDrag;
+  if (!st || !st.active) return;
+  var vh = window.innerHeight || 0, v = 0;
+  if (st.ly < 70) v = -Math.min(24, (70 - st.ly) * 0.8);
+  else if (st.ly > vh - 70) v = Math.min(24, (st.ly - (vh - 70)) * 0.8);
+  if (!v) return;
+  var before = window.pageYOffset || document.documentElement.scrollTop || 0;
+  window.scrollBy(0, v);
+  var after = window.pageYOffset || document.documentElement.scrollTop || 0;
+  if (after !== before) noteDragMove(st.lx, st.ly);
+}
+
+function noteDragFinish(commit) {
+  var st = noteDrag;
+  if (!st) return;
+  noteDrag = null;
+  if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+  if (st.raf) { clearInterval(st.raf); st.raf = null; }
+  document.body.classList.remove('note-dragging');
+  document.removeEventListener('touchmove', noteTouchBlock, { passive: false });
+  var box = st.ph ? st.ph.parentNode : null, ids = null;
+  if (commit && st.active && box && st.el && st.el.isConnected) {
+    /* 关键一步：拖动元素全程留在 DOM 原位（靠 fixed 假飘着），松手前必须先把它插进占位处，
+       否则读出来的卡片顺序里它还站在老位置，等于没挪过。 */
+    box.insertBefore(st.el, st.ph);
+    /* 占位符此刻就站在"放手的位置"，按它是第几个卡片取整列顺序 */
+    ids = [];
+    var cards = box.querySelectorAll('.note[data-nid]');
+    for (var i = 0; i < cards.length; i++) ids.push(cards[i].dataset.nid);
+  }
+  if (st.ph && st.ph.parentNode) st.ph.parentNode.removeChild(st.ph);
+  if (st.el) {
+    var s2 = st.el.style;
+    s2.position = ''; s2.left = ''; s2.top = ''; s2.width = ''; s2.height = '';
+    s2.removeProperty('--note-dx'); s2.removeProperty('--note-dy');
+    st.el.classList.remove('note-drag');
+  }
+  if (ids && ids.length > 1) noteApplyOrder(ids, st.id);
+}
+
+/* 把「可见卡片的旧序号集合」按新顺序重新分配：被移动的几条换号，其余不同步也不动。
+   置顶卡片现在也允许拖：如果它被拖出了置顶区（位置不再属于最前面那几张），
+   就自动取消置顶 —— 否则渲染时它又被钉回顶部，看起来像"拖到最后失败"。 */
+function noteApplyOrder(ids, movedId) {
+  var byId = {};
+  S.notes.forEach(function (n) { byId[n.id] = n; });
+  var list = [];
+  ids.forEach(function (id) { if (byId[id]) list.push(byId[id]); });
+  if (list.length < 2) return;
+  var moved = movedId ? byId[movedId] : null, unpinned = false;
+  if (moved && moved.pin) {
+    var pinN = 0;
+    list.forEach(function (n) { if (n.pin) pinN++; });
+    if (list.indexOf(moved) >= pinN) { moved.pin = false; unpinned = true; }
+  }
+  var vals = list.map(noteOrderVal).sort(function (a, b) { return a - b; });
+  var changed = false, now = Date.now();
+  list.forEach(function (n, i) {
+    if (!noteHasOrder(n) || n.order !== vals[i]) { n.order = vals[i]; n.updatedAt = now; changed = true; }
+  });
+  if (moved && unpinned) moved.updatedAt = now;
+  if (!changed && !unpinned) return;
+  save(true); render();
+  toast(unpinned ? T('tDragUnpin') : T('tDragSaved'));
+}
+
+document.addEventListener('pointerdown', function (e) {
+  if (noteDrag) return;
+  if (ui.batchN) return;
+  if (e.button > 0) return;
+  var t = e.target;
+  if (!t || !t.closest) return;
+  var card = t.closest('.note[data-nid]');
+  if (!card) return;
+  if (!card.closest('.notes')) return;
+  var grip = !!t.closest('.note-grip');
+  if (t.closest('input,textarea,select,a') || (t.closest('button') && !grip)) return;
+  var n = null;
+  S.notes.forEach(function (x) { if (x.id === card.dataset.nid) n = x; });
+  if (!n) return;
+  /* 置顶卡片也允许拖：拖出置顶区后会在 noteApplyOrder 里自动取消置顶，
+     所以在拖拽起点处不再拦截（旧版在这里直接 return，用户拖置顶卡会觉得"拖不动"） */
+  noteDrag = { el: card, id: n.id, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY,
+               active: false, timer: null, raf: null, ph: null, grip: grip };
+  if (grip) {
+    noteDragBegin(e.clientX, e.clientY);
+  } else if (e.pointerType !== 'mouse') {
+    /* 触屏：整卡长按 280ms 后才进入拖拽，期间一滑动就放手让页面滚 */
+    noteDrag.timer = setTimeout(function () {
+      if (noteDrag && !noteDrag.active) noteDragBegin(noteDrag.sx, noteDrag.sy);
+    }, 280);
+  }
+});
+
+document.addEventListener('pointermove', function (e) {
+  var st = noteDrag;
+  if (!st) return;
+  if (!st.active) {
+    var d = Math.abs(e.clientX - st.sx) + Math.abs(e.clientY - st.sy);
+    if (st.timer) { if (d > 8) { clearTimeout(st.timer); noteDrag = null; } return; }
+    if (e.pointerType !== 'mouse' || d < 6) return;
+    var sel = '';
+    try { sel = String(window.getSelection() || ''); } catch (err) {}
+    if (sel) { noteDrag = null; return; }   /* 用户正在选文字 → 不抢拖拽 */
+    noteDragBegin(e.clientX, e.clientY);
+    return;
+  }
+  if (e.cancelable) e.preventDefault();
+  noteDragMove(e.clientX, e.clientY);
+}, { passive: false });
+
+document.addEventListener('pointerup', function () { if (noteDrag) noteDragFinish(true); });
+document.addEventListener('pointercancel', function () { if (noteDrag) noteDragFinish(false); });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && noteDrag) noteDragFinish(false);
+});
 
 </script>
 </body>
