@@ -740,7 +740,9 @@ html[data-theme="dark"] input[type=date]::-webkit-datetime-edit-fields-wrapper{c
    删掉；下面 17 条仍然赢下层叠，删掉会让对应元素回退到硬编码墨绿色，保留。
    注：审查阶段曾判断「垫片多数被 v30 覆盖」，实测只对 31/48 成立，且其中 11 条若误删会直接坏主题。 */
 html .nav{background:var(--nav-grad)}
-html .hero-ov{background:var(--hero-ov)}
+/* 【J】Hero 已降级为无背景大标题，装饰层全部关掉。
+   .hero-ov 是独立元素，只关 .hero-img 和 ::after 会在亮色下漏出紫→青渐变。 */
+html .hero-ov,html[data-theme="light"] .hero-ov{background:none}
 html .mini-alert .mt{color:var(--mini-red)}
 html .pt-chk{border-color:var(--bd-hi)}
 html .item.done::before{background:var(--fill-mute)}
@@ -755,7 +757,7 @@ html .bk{background:linear-gradient(165deg,var(--card-a),var(--surface))}
 html .nudge .nt{color:var(--nudge-ink)}
 html .toast{background:var(--toast)}
 html .toast.err{background:var(--toast-err)}
-@media(max-width:860px){ html .hero-ov{background:var(--hero-ov-m)} }
+@media(max-width:860px){ html .hero-ov{background:none} }
 /* 【v18】主题按钮右对齐到边栏内边缘，与紧随其下的同步徽标组成一簇（原来 margin-left:6px 紧贴品牌名） */
 .lang-btn.thm{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;padding:4px 7px}
 .lang-btn.thm svg{width:13px;height:13px}
@@ -909,9 +911,9 @@ html .wk-ev:hover{filter:brightness(1.06)}
 .heat-legend .heat-cell{width:10px;height:10px}
 @media(max-width:860px){.heat-cell{width:10px;height:10px}}
 /* ---------- 日程相对日期徽标 ---------- */
-.pill.rel{font-weight:650}
-.pill.rel.past{background:rgba(217,64,60,.14);color:#d9403c}
-.pill.rel.today{background:rgba(47,125,224,.15);color:#2f7de0}
+.pill.rel{font-weight:500}
+/* 【J】past / today 的实底色规则已删，改由 v30 层的 html .pill.rel.past / .today
+   统一渲染成圆点 + 文字（过去 = 逾期红点，今天 = 蓝点）。留着会形成两个真相来源。 */
 /* ---------- 【v13】学习计划模块 ---------- */
 /* 30 天打卡格：按「评分」深浅着色，未打卡留空；点击即载入当天记录 */
 .stu-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
@@ -1115,72 +1117,80 @@ html .wk-ev:hover{filter:brightness(1.06)}
   /* 【B1】color-scheme 原在已删除的旧墨绿令牌层里（41 行），v30 层漏了它。
      它决定浏览器原生控件（滚动条 / 日期面板 / 下拉）用哪套配色，丢了表单会跟着系统主题走。 */
   color-scheme:dark;
-  /* 底色：偏冷的深夜蓝，比原来的墨绿更透气，也让紫青主色更跳 */
-  --bg:#070B16;
-  --bg-2:#0D1424;
-  --surface:#121A2E;
-  --surface-2:#182340;
-  --line:#25325A;
-  --line-soft:#1B2542;
 
-  /* 文字：四级灰阶，带一点点蓝调，长文阅读不刺眼
-     【A4】--text-4 由 #5C688B 提到 #6A779C：对 surface 3.14 -> 3.90，跨过 3:1 的图形/大字线 */
-  --text:#EAEEFB;
-  --text-2:#A9B5D4;
-  --text-3:#7C88AA;
-  --text-4:#6A779C;
+  /* 【J】底色改为 Apple HIG 暗色的中性灰阶，不再带蓝调。
+     原来「偏冷的深夜蓝」是为了衬紫青主色；换成信号优先的配色后，底色必须中性，
+     否则彩色状态点会被底色带偏。分层靠灰阶差（#000 / #0A0A0A / #1C1C1E / #2C2C2E），不靠色相。 */
+  --bg:#000000;
+  --bg-2:#0A0A0A;
+  --surface:#1C1C1E;
+  --surface-2:#2C2C2E;
+  --line:#38383A;
+  --line-soft:#2C2C2E;
 
-  /* 主色：极光紫（品牌 / 主按钮 / 选中态）
-     【A4】--accent 由 #7C6CFF 提到 #8478FF：对 surface 4.49 -> 5.04，过 AA 正文线 */
-  --accent:#8478FF;
-  --accent-dark:#9A8CFF;
-  --accent-deep:#BCB2FF;
-  --accent-soft:#1E1B4B;
-  --accent-soft2:#151433;
+  /* 文字：四级灰阶。
+     【J】Apple 自己的 0.6 / 0.3 / 0.18 透明度在深色底上只有 2.4 / 1.6，不到 AA，这里抬高：
+       text-2 #A1A1A6 6.61 / text-3 #8E8E94 5.22 / text-4 #6E6E73 3.36（对 surface） */
+  --text:#FFFFFF;
+  --text-2:#A1A1A6;
+  --text-3:#8E8E94;
+  --text-4:#6E6E73;
 
-  /* 语义色：青（信息）/ 琥珀（提醒）/ 翡翠（完成）/ 玫红（危险）/ 粉（灵感） */
-  --cyan:#22D3EE;         --cyan-soft:#0B2A3A;
-  --mint:#34D399;         --mint-soft:#0B2E26;
-  --warn:#FBBF24;         --warn-soft:#33270F;  --warn-line:#5A4415;
-  --danger:#FB7185;       --danger-soft:#3A1626; --danger-line:#5E2138;
-  --pink:#F472B6;         --orange:#FB923C;         --orange-soft:#3A1F0B;
+  /* 主色：Apple 系统蓝。只用于「交互选中」与链接，不再兼任状态色。
+     【A4】原 --accent #8478FF（紫）对 surface 5.04；紫夹在冷暖两族之间自成第三族，
+     且饱和度最高、用得最多，是「紫色跟其他颜色不搭」的根因。 */
+  --accent:#0A84FF;
+  --accent-dark:#409CFF;
+  --accent-deep:#7DBCFF;
+  --accent-soft:#0A2A4A;
+  --accent-soft2:#081E36;
 
-  /* 【B3】文字专用色：基色当正文在亮色主题下不达标（accent 4.39 / mint 3.10 / danger 4.49），
-     所以装饰（左边线、渐变、图标）继续用基色，文字改用 -ink。
+  /* 语义色：只做信号，不做装饰 */
+  --cyan:#64D2FF;         --cyan-soft:#0E2A33;
+  --mint:#30D158;         --mint-soft:#0E2A16;
+  --warn:#FF9F0A;         --warn-soft:#33240A;  --warn-line:#5A3D0F;
+  --danger:#FF453A;       --danger-soft:#3A1414; --danger-line:#5E2220;
+  --pink:#FF453A;         --orange:#FF9F0A;         --orange-soft:#33240A;
+
+  /* 【B3】文字专用色：基色当正文在亮色主题下不达标，所以装饰继续用基色，文字改用 -ink。
      暗色下 -ink 与基色同值，仅为两套主题写法一致。 */
-  --cyan-ink:#22D3EE;  --accent-ink:#8478FF;  --mint-ink:#34D399;
-  --orange-ink:#FB923C; --danger-ink:#FB7185;
+  --cyan-ink:#64D2FF;  --accent-ink:#0A84FF;  --mint-ink:#30D158;
+  --orange-ink:#FF9F0A; --danger-ink:#FF453A;
 
-  --radius:18px;
-  --radius-sm:12px;
-  --radius-xs:10px;
+  --radius:14px;
+  --radius-sm:10px;
+  --radius-xs:8px;
 
-  /* 阴影：带主色调的柔光，比纯黑投影更「现代 UI」 */
-  --sh-1:0 1px 2px rgba(4,7,15,.5);
-  --sh-2:0 1px 2px rgba(4,7,15,.45),0 6px 20px rgba(4,7,15,.4);
-  --sh-3:0 2px 6px rgba(4,7,15,.45),0 14px 40px rgba(4,7,15,.5);
-  --sh-4:0 30px 70px rgba(3,5,12,.7);
+  /* 【J】阴影全部关掉：分层改由灰阶差承担，不再靠投影 */
+  --sh-1:none;
+  --sh-2:none;
+  --sh-3:none;
+  --sh-4:none;
 
   --nav-w:252px;
   --serif:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 
-  /* 下面这批是给老规则里的硬编码色做主题化的中间令牌 */
-  --hero-ov:linear-gradient(100deg,rgba(7,11,22,.97) 0%,rgba(7,11,22,.93) 34%,rgba(7,11,22,.62) 56%,rgba(7,11,22,.16) 78%,rgba(7,11,22,0) 100%),
-            linear-gradient(180deg,rgba(124,108,255,.10),rgba(34,211,238,.07));
-  --hero-ov-m:linear-gradient(180deg,rgba(7,11,22,.96) 0%,rgba(7,11,22,.92) 55%,rgba(7,11,22,.76) 100%);
-  --hero-ink:#F3F1FF; --hero-op:.26; --hero-ft:saturate(1.25) brightness(.72) hue-rotate(-12deg);
-  --nav-grad:linear-gradient(180deg,#0C1226 0%,#0A1020 55%,#080D1A 100%);
-  --scroll:#2C3A63; --scroll-hi:#3E4F80;
-  --bd-hi:#3A4A78; --fill-mute:#33415F; --fill-mute-2:#44527A;
-  --card-a:#16203A; --card-b:#17223C; --red-a:#2A1524; --warn-a:#2C2311;
-  --on-accent:#0A0716; --on-danger:#2A0812; --on-cyan:#22D3EE; --on-warn:#FBBF24;
-  --danger-2:#FDA4AF; --danger-bd:#7A2C44;
-  --ink:#DCE3F5; --ink-2:#C9D3EC; --od-ink:#FDA4AF;
-  --mini-red:#FDA4AF; --nudge-ink:#F5D48A; --line-accent:#2A2350;
-  --toast:linear-gradient(160deg,#2A2270,#141A3C);
-  --toast-err:linear-gradient(160deg,#7A1B33,#3E0F22);
-  --brand-grad:linear-gradient(120deg,#BCB2FF 0%,#7C6CFF 38%,#22D3EE 100%);
-  --ring:rgba(124,108,255,.30);
+  /* 下面这批是给老规则里的硬编码色做主题化的中间令牌。
+     【J】原值全部带蓝调（#2C3A63 / #3A4A78 / #16203A …），底色换中性灰后会在灰底上留下蓝调
+     滚动条、边框和焦点环，故按同明度中性化。 */
+  --hero-ov:none;
+  --hero-ov-m:none;
+  --hero-ink:#FFFFFF; --hero-op:0; --hero-ft:none;
+  --nav-grad:none;
+  --scroll:#48484A; --scroll-hi:#6E6E73;
+  --bd-hi:#6E6E73; --fill-mute:#3A3A3C; --fill-mute-2:#48484A;
+  --card-a:#1C1C1E; --card-b:#1C1C1E; --red-a:#3A1414; --warn-a:#33240A;
+  /* 【J】--on-accent 用深字而非 Apple 的白字：白字压 #0A84FF 只有 3.65，不过 AA；
+     深字 #04121F 压 #0A84FF 是 5.18。实心按钮另走 .btn-primary 的 #0070E0 + 白字（4.78）。 */
+  --on-accent:#04121F; --on-danger:#2A0A08; --on-cyan:#04121F; --on-warn:#04121F;
+  --danger-2:#FF453A; --danger-bd:#5E2220;
+  --ink:#E8E8ED; --ink-2:#C7C7CC; --od-ink:#FF453A;
+  --mini-red:#FF453A; --nudge-ink:#FF9F0A; --line-accent:#0A2A4A;
+  --toast:linear-gradient(160deg,#3A3A3C,#2C2C2E);
+  --toast-err:linear-gradient(160deg,#5E2220,#3A1414);
+  /* 【J】品牌标题用 background-clip:text 上色，--brand-grad 不能设 none（会变透明） */
+  --brand-grad:linear-gradient(120deg,#FFFFFF 0%,#A1A1A6 100%);
+  --ring:rgba(10,132,255,.45);
 }
 
 /* ---------- 设计令牌 · 明亮 ---------- */
@@ -1250,31 +1260,20 @@ html[data-theme="light"]{
   --ring:rgba(99,85,240,.24);
 }
 
-/* ---------- 页面底：一层极光雾，避免大面积死平 ---------- */
-html body{
-  background:
-    radial-gradient(1100px 520px at 8% -8%,rgba(124,108,255,.20),transparent 62%),
-    radial-gradient(900px 480px at 96% -6%,rgba(34,211,238,.14),transparent 60%),
-    radial-gradient(760px 620px at 62% 108%,rgba(244,114,182,.10),transparent 66%),
-    var(--bg);
-  background-attachment:fixed;
-}
-html[data-theme="light"] body{
-  background:
-    radial-gradient(1000px 480px at 6% -8%,rgba(99,85,240,.13),transparent 60%),
-    radial-gradient(880px 460px at 98% -6%,rgba(8,145,178,.11),transparent 58%),
-    radial-gradient(700px 560px at 60% 106%,rgba(219,39,119,.07),transparent 64%),
-    var(--bg);
-  background-attachment:fixed;
-}
+/* ---------- 页面底 ----------
+   【J】原来的三层极光雾（紫 / 青 / 粉径向渐变）已删——那正是「极光颜色不理想」的来源：
+   它给整个页面垫了一层色相，导致中性灰底上永远带着紫青粉的偏色，
+   彩色状态点也跟着被带偏。底色现在就是纯 --bg，分层交给灰阶。 */
+html body{background:var(--bg)}
+html[data-theme="light"] body{background:var(--bg)}
 
 /* ---------- 侧边栏 ---------- */
 html .nav{
   border-right:1px solid var(--line-soft);
   padding:22px 14px 18px;
-  box-shadow:1px 0 0 rgba(255,255,255,.02),18px 0 60px rgba(0,0,0,.18);
+  box-shadow:none;
 }
-html[data-theme="light"] .nav{box-shadow:1px 0 0 rgba(255,255,255,.7),14px 0 48px rgba(23,32,66,.05)}
+html[data-theme="light"] .nav{box-shadow:none}
 html .brand{padding:2px 8px 15px;border-bottom:1px solid var(--line-soft)}
 html .brand-t{
   font-size:16px;font-weight:750;letter-spacing:.2px;
@@ -1294,98 +1293,71 @@ html .nav-item{
   color:var(--text-2);border:1px solid transparent;
 }
 html .nav-item:hover{background:var(--accent-soft2);color:var(--text);border-color:var(--line-soft)}
+/* 【J】导航选中：淡底 + 强调色文字，不铺渐变、不投影。
+   这是全应用唯一该用强调色的「选中」——导航是主导航，权重最高。 */
 html .nav-item.on{
-  background:linear-gradient(100deg,rgba(124,108,255,.24),rgba(34,211,238,.10) 70%,transparent);
-  color:#FFFFFF;border-color:rgba(124,108,255,.34);
-  box-shadow:0 8px 22px rgba(124,108,255,.16),inset 0 1px 0 rgba(255,255,255,.06);
+  background:var(--accent-soft);
+  color:var(--accent-deep);border-color:transparent;
+  box-shadow:none;
 }
 html[data-theme="light"] .nav-item.on{
-  background:linear-gradient(100deg,rgba(99,85,240,.14),rgba(8,145,178,.08) 70%,transparent);
-  color:var(--accent-deep);border-color:rgba(99,85,240,.26);
-  box-shadow:0 6px 18px rgba(99,85,240,.10);
+  background:var(--accent-soft);
+  color:var(--accent-ink);border-color:transparent;
+  box-shadow:none;
 }
 html .nav-item.on::before{
   left:-14px;width:3px;height:22px;border-radius:0 4px 4px 0;
-  background:linear-gradient(180deg,var(--accent),var(--cyan));
-  box-shadow:0 0 14px rgba(124,108,255,.7);
+  background:var(--accent);
+  box-shadow:none;
 }
 html .nav-item.on svg{color:var(--accent-dark)}
-html[data-theme="light"] .nav-item.on svg{color:var(--accent)}
+html[data-theme="light"] .nav-item.on svg{color:var(--accent-ink)}
 html .nav-item svg{width:17px;height:17px;stroke-width:1.9}
 html .nav-count{background:var(--bg-2);color:var(--text-3);font-weight:700}
 html .nav-item.on .nav-count{
-  background:rgba(124,108,255,.22);color:#FFFFFF;box-shadow:inset 0 0 0 1px rgba(124,108,255,.3);
+  background:var(--accent-soft2);color:var(--accent-deep);box-shadow:none;
 }
-html[data-theme="light"] .nav-item.on .nav-count{background:rgba(99,85,240,.14);color:var(--accent-deep)}
+html[data-theme="light"] .nav-item.on .nav-count{background:var(--accent-soft2);color:var(--accent-ink)}
 html .nav-count.hot{
-  background:linear-gradient(135deg,var(--danger),var(--orange));color:#fff;
-  box-shadow:0 3px 10px rgba(251,113,133,.4);
+  background:var(--danger);color:#FFFFFF;
+  box-shadow:none;
 }
 html .nav-foot{color:var(--text-3);border-top:1px solid var(--line-soft)}
 html .nav-foot b{color:var(--text-2)}
 
-/* ---------- Hero：极光 + 照片叠底 ---------- */
+/* ---------- Hero：降级为页面大标题块 ----------
+   【J】原来是一块 120px 的极光横幅（紫/青/粉三层径向光晕 + 点阵 + 投影）。
+   它抢的是「页面标题」的注意力，而页面标题不需要装饰——内容区第一个字就该是重点。
+   改成无背景的大标题块，装饰层（::after 点阵、.hero-img 光晕）一并关掉。 */
 html .hero{
-  border-radius:22px;border:1px solid var(--line);
-  /* 【C7】原 176px。min-height 只是下限，内容本身（eyebrow+h1+p）就有 ~143px，
-     所以同时把 .hero-c 的上下 padding 从 30px 收到 20px，实际高度才降得下来。 */
-  min-height:120px;
-  background:
-    radial-gradient(560px 220px at 12% 4%,rgba(124,108,255,.42),transparent 66%),
-    radial-gradient(520px 240px at 78% 106%,rgba(34,211,238,.30),transparent 68%),
-    radial-gradient(360px 200px at 96% 12%,rgba(244,114,182,.22),transparent 70%),
-    linear-gradient(135deg,#241E5E 0%,#14183C 48%,#0C1230 100%);
-  box-shadow:0 24px 60px rgba(10,8,40,.45),inset 0 1px 0 rgba(255,255,255,.08);
+  border-radius:0;border:none;
+  min-height:0;
+  background:none;
+  box-shadow:none;
   overflow:hidden;
+  padding:2px 0 18px;
 }
-html[data-theme="light"] .hero{
-  background:
-    radial-gradient(560px 220px at 10% 0%,rgba(124,108,255,.30),transparent 64%),
-    radial-gradient(520px 240px at 82% 108%,rgba(34,211,238,.24),transparent 66%),
-    linear-gradient(135deg,#F1EEFF 0%,#FBF9FF 52%,#EFFBFF 100%);
-  box-shadow:0 18px 44px rgba(60,52,140,.12),inset 0 1px 0 rgba(255,255,255,.9);
-}
-html .hero::after{
-  content:"";position:absolute;inset:0;pointer-events:none;
-  background-image:radial-gradient(rgba(255,255,255,.10) 1px,transparent 1px);
-  background-size:26px 26px;opacity:.35;
-  mask-image:linear-gradient(100deg,#000,transparent 62%);
-  -webkit-mask-image:linear-gradient(100deg,#000,transparent 62%);
-}
-html[data-theme="light"] .hero::after{background-image:radial-gradient(rgba(75,63,214,.10) 1px,transparent 1px);opacity:.5}
-/* 【A6】原为内嵌 base64 照片层，改为纯 CSS 极光光晕。
-   照片版的问题：32KB base64 占文件 7.8%；暗色下被 opacity .26 + luminosity 压到只剩噪点，
-   亮色下被拉伸到约 1200px 宽、压缩块明显。改为径向光晕后两套主题都干净，文件瘦 6.2%。
-   本条写在 v30 层末尾，同优先级下压过 128 / 820 / 旧 1441-1442 三处针对照片的规则 */
-html .hero-img{
-  position:absolute;inset:0;pointer-events:none;
-  background:
-    radial-gradient(420px 260px at 68% 18%,rgba(124,108,255,.34),transparent 70%),
-    radial-gradient(380px 240px at 92% 78%,rgba(34,211,238,.26),transparent 72%),
-    radial-gradient(300px 200px at 40% 92%,rgba(244,114,182,.18),transparent 74%);
-  opacity:1;filter:none;mix-blend-mode:normal;
-}
-html[data-theme="light"] .hero-img{
-  background:
-    radial-gradient(420px 260px at 68% 18%,rgba(124,108,255,.18),transparent 70%),
-    radial-gradient(380px 240px at 92% 78%,rgba(34,211,238,.16),transparent 72%);
-}
-html .hero-c{padding:20px 34px;max-width:660px;position:relative;z-index:2}
+html[data-theme="light"] .hero{background:none;box-shadow:none}
+html .hero::after{display:none}
+html[data-theme="light"] .hero::after{display:none}
+html .hero-img{display:none}
+html[data-theme="light"] .hero-img{display:none}
+html .hero-c{padding:0;max-width:660px;position:relative;z-index:2}
 html .hero-eyebrow{
-  color:var(--accent-deep);font-size:11px;letter-spacing:1.8px;
-  padding:4px 11px;border-radius:999px;width:fit-content;
-  background:rgba(124,108,255,.16);border:1px solid rgba(124,108,255,.26);
-  margin-bottom:12px;
+  color:var(--text-3);font-size:12px;letter-spacing:.3px;
+  padding:0;border-radius:0;width:fit-content;
+  background:none;border:none;
+  margin-bottom:8px;
 }
-html[data-theme="light"] .hero-eyebrow{background:rgba(99,85,240,.10);border-color:rgba(99,85,240,.20)}
+html[data-theme="light"] .hero-eyebrow{background:none;border:none}
 html .hero h1{
-  font-size:32px;font-weight:750;letter-spacing:-.6px;line-height:1.22;
-  color:var(--hero-ink);
+  font-size:30px;font-weight:750;letter-spacing:-.6px;line-height:1.22;
+  color:var(--text);
 }
 html .hero p{font-size:13.5px;color:var(--text-2);max-width:560px;margin-top:10px}
 html .hero p b{color:var(--accent-deep);font-weight:700}
-html[data-theme="light"] .hero p{color:#4C5673}
-html[data-theme="light"] .hero p b{color:#4B3FD6}
+html[data-theme="light"] .hero p{color:var(--text-2)}
+html[data-theme="light"] .hero p b{color:var(--accent-ink)}
 html .hero p .rd{color:var(--danger);font-weight:700}
 
 /* ---------- 顶栏 / 卡片 ---------- */
@@ -1398,23 +1370,25 @@ html .topbar h1::before{
   background:linear-gradient(180deg,var(--accent),var(--cyan));flex:0 0 5px;
 }
 html .topbar .sub{font-size:12.5px;color:var(--text-3);margin-top:6px;padding-left:15px}
+/* 【J】卡片扁平：无边框无阴影，靠灰阶差分层；卡头降为一行小字标签。
+   图标只降级不隐藏——隐藏会把「加一条任务」前面的 + 也干掉。 */
 html .card{
   border-radius:var(--radius);
-  background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 42%),var(--surface);
-  border:1px solid var(--line-soft);
-  box-shadow:var(--sh-2);
+  background:var(--surface);
+  border:none;
+  box-shadow:none;
 }
-html[data-theme="light"] .card{background:linear-gradient(180deg,#FFFFFF,#FCFCFF);box-shadow:var(--sh-2)}
-html .card:hover{box-shadow:var(--sh-3);border-color:var(--line)}
+html[data-theme="light"] .card{background:var(--surface);box-shadow:none}
+html .card:hover{box-shadow:none;border-color:transparent}
 html .card-h{
-  padding:15px 20px;
-  background:linear-gradient(100deg,rgba(124,108,255,.10),rgba(34,211,238,.05) 55%,transparent 92%),var(--surface);
-  border-bottom:1px solid var(--line-soft);
+  padding:18px 20px 4px;
+  background:none;
+  border-bottom:none;
 }
-html[data-theme="light"] .card-h{background:linear-gradient(100deg,rgba(99,85,240,.075),rgba(8,145,178,.045) 55%,transparent 92%),#FFFFFF}
-html .card-h h2{font-size:14.5px;font-weight:700;letter-spacing:-.1px}
-html .card-h > svg{color:var(--accent-dark)}
-html[data-theme="light"] .card-h > svg{color:var(--accent)}
+html[data-theme="light"] .card-h{background:none}
+html .card-h h2{font-size:12px;font-weight:600;letter-spacing:.5px;color:var(--text-3)}
+html .card-h > svg{color:var(--text-4);width:14px;height:14px}
+html[data-theme="light"] .card-h > svg{color:var(--text-4)}
 html .card-h .hint{color:var(--text-3)}
 
 /* ---------- 按钮 ---------- */
@@ -1425,29 +1399,36 @@ html .btn{
 }
 /* 注意：这条必须排除主按钮/危险按钮 —— 带 [data-theme] 的选择器权重更高，
    否则浅色主题下会把 .btn-primary 的渐变底覆盖成白底，而按钮文字又是白色 → 整块"看不见字" */
-html[data-theme="light"] .btn:not(.btn-primary):not(.btn-danger){background:#fff;box-shadow:0 1px 2px rgba(23,32,66,.05)}
+html[data-theme="light"] .btn:not(.btn-primary):not(.btn-danger){background:#fff;box-shadow:none}
 html .btn:hover{
   border-color:rgba(124,108,255,.5);color:var(--text);
   background:linear-gradient(180deg,rgba(124,108,255,.14),rgba(124,108,255,.06));
 }
-html[data-theme="light"] .btn:not(.btn-primary):not(.btn-danger):hover{background:var(--accent-soft);color:var(--accent-deep);border-color:rgba(99,85,240,.4)}
+html[data-theme="light"] .btn:not(.btn-primary):not(.btn-danger):hover{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent)}
+/* 【J】主按钮：填充色比 --accent 深一档，白字才过 AA。
+   --accent #0A84FF 配白字只有 3.65（Apple 自己的配对，按钮字 13px 粗体够不上大字豁免）；
+   #0070E0 配白字 4.78。--accent 保留给链接文字。 */
 html .btn-primary{
-  background:linear-gradient(135deg,#8F7DFF 0%,#6C5CE7 52%,#4F46E5 100%);
-  border-color:rgba(124,108,255,.55);
-  color:#130E2E;
-  box-shadow:0 1px 2px rgba(76,58,220,.3),0 8px 22px rgba(108,92,231,.34),inset 0 1px 0 rgba(255,255,255,.28);
+  background:#0070E0;
+  border-color:#0070E0;
+  color:#FFFFFF;
+  box-shadow:none;
 }
 html[data-theme="light"] .btn-primary{
-  background:linear-gradient(135deg,#7C6CFF 0%,#6355F0 52%,#4F46E5 100%);
-  color:#fff;border-color:#5646E0;
-  box-shadow:0 1px 2px rgba(76,58,220,.22),0 8px 20px rgba(99,85,240,.26),inset 0 1px 0 rgba(255,255,255,.24);
+  background:#0070E0;
+  color:#FFFFFF;border-color:#0070E0;
+  box-shadow:none;
 }
 html .btn-primary:hover{
-  background:linear-gradient(135deg,#A294FF 0%,#7C6CFF 52%,#5B52F0 100%);
-  color:#130E2E;
-  box-shadow:0 2px 4px rgba(76,58,220,.32),0 12px 28px rgba(108,92,231,.42),inset 0 1px 0 rgba(255,255,255,.32);
+  background:#0078EA;
+  border-color:#0078EA;
+  color:#FFFFFF;
+  box-shadow:none;
 }
-html[data-theme="light"] .btn-primary:hover{color:#fff}
+html[data-theme="light"] .btn-primary:hover{background:#0078EA;color:#FFFFFF}
+/* 【J】卡头里的按钮降为纯文字链接 */
+html .card-h .btn{background:none;border:none;box-shadow:none;color:var(--accent);padding:2px 0;font-weight:500}
+html[data-theme="light"] .card-h .btn{background:none;border:none;box-shadow:none;color:var(--accent-ink)}
 html .btn-danger{
   color:var(--danger);border-color:var(--danger-line);
   background:linear-gradient(180deg,rgba(251,113,133,.10),rgba(251,113,133,.04));
@@ -1458,55 +1439,79 @@ html .ico-btn{border-radius:9px;color:var(--text-4)}
 html .ico-btn:hover{background:var(--accent-soft2);color:var(--accent-deep)}
 html .ico-btn.red:hover{background:var(--danger-soft);color:var(--danger)}
 
-/* ---------- 焦点条 / 提醒条 ---------- */
+/* ---------- 焦点条 / 提醒条 ----------
+   【J】保留视觉权重——这是「今天要处理的」，本来就该最重。
+   只去掉斜向渐变与外发光：改成 1px 边框 + 顶到底的淡色渐隐 + 纯底色。 */
 html .focus{
   border-radius:var(--radius);
   border:1px solid var(--danger-line);
-  background:linear-gradient(160deg,rgba(251,113,133,.10),rgba(251,113,133,.02) 44%,var(--surface) 100%);
-  box-shadow:0 10px 30px rgba(229,72,92,.10);
+  background:linear-gradient(180deg,rgba(255,69,58,.07),rgba(255,69,58,0) 62%),var(--surface);
+  box-shadow:none;
 }
 html .focus.clear{
-  border-color:rgba(52,211,153,.30);
-  background:linear-gradient(160deg,rgba(52,211,153,.10),rgba(34,211,238,.04) 46%,var(--surface) 100%);
-  box-shadow:0 10px 30px rgba(52,211,153,.08);
+  border-color:rgba(48,209,88,.30);
+  background:linear-gradient(180deg,rgba(48,209,88,.07),rgba(48,209,88,0) 62%),var(--surface);
+  box-shadow:none;
 }
 html .focus-h{
   border-bottom:1px solid var(--danger-line);
-  background:linear-gradient(90deg,rgba(251,113,133,.10),transparent 72%);
+  background:none;
 }
-html .focus.clear .focus-h{border-color:rgba(52,211,153,.24);background:linear-gradient(90deg,rgba(52,211,153,.10),transparent 72%)}
+html .focus.clear .focus-h{border-color:rgba(48,209,88,.24);background:none}
 html .focus-h h2{font-weight:750;letter-spacing:-.2px}
 html .focus.clear .focus-h h2,
 html .focus.clear .focus-h > svg{color:var(--mint)}
 html .mini-alert{
   border-radius:14px;border-color:var(--danger-line);
-  background:linear-gradient(100deg,rgba(251,113,133,.12),rgba(251,113,133,.03) 60%,var(--surface));
+  background:var(--surface);
 }
 html .mini-ok{
-  border-radius:14px;border-color:rgba(52,211,153,.28);
-  background:linear-gradient(100deg,rgba(52,211,153,.12),rgba(34,211,238,.04) 60%,var(--surface));
+  border-radius:14px;border-color:rgba(48,209,88,.28);
+  background:var(--surface);
 }
 html .mini-ok > svg{color:var(--mint)}
 
-/* ---------- Pills：语义色分层 ---------- */
-html .pill{border-radius:999px;font-weight:680;padding:3px 10px;letter-spacing:.1px}
-html .pill.red{background:rgba(251,113,133,.16);color:#FFB3C0;box-shadow:inset 0 0 0 1px rgba(251,113,133,.28)}
-html .pill.teal{background:rgba(52,211,153,.16);color:#7BEBC5;box-shadow:inset 0 0 0 1px rgba(52,211,153,.26)}
-html .pill.cyan{background:rgba(34,211,238,.15);color:#8BE9FA;box-shadow:inset 0 0 0 1px rgba(34,211,238,.26)}
-html .pill.warn{background:rgba(251,191,36,.16);color:#FFD978;box-shadow:inset 0 0 0 1px rgba(251,191,36,.26)}
-html .pill.gray{background:rgba(124,140,175,.14);color:var(--text-2);box-shadow:inset 0 0 0 1px var(--line-soft)}
-html .p1{background:linear-gradient(135deg,rgba(251,113,133,.22),rgba(244,114,182,.14));color:#FFB3C0;box-shadow:inset 0 0 0 1px rgba(251,113,133,.34)}
-html .p2{background:linear-gradient(135deg,rgba(251,191,36,.20),rgba(251,146,60,.14));color:#FFD978;box-shadow:inset 0 0 0 1px rgba(251,191,36,.30)}
-html .p3{background:linear-gradient(135deg,rgba(34,211,238,.20),rgba(56,189,248,.12));color:#8BE9FA;box-shadow:inset 0 0 0 1px rgba(34,211,238,.30)}
-html .p4{background:rgba(124,140,175,.14);color:var(--text-2);box-shadow:inset 0 0 0 1px var(--line-soft)}
-html[data-theme="light"] .pill.red{background:#FDECEF;color:#BE2941;box-shadow:inset 0 0 0 1px #F6CEDA}
-html[data-theme="light"] .pill.teal{background:#E6F8F1;color:#0A6E52;box-shadow:inset 0 0 0 1px #C8EDE0}
-html[data-theme="light"] .pill.cyan{background:#E4F6FA;color:#0A6F8C;box-shadow:inset 0 0 0 1px #C6EAF2}
-html[data-theme="light"] .pill.warn{background:#FDF5E6;color:#8F5B05;box-shadow:inset 0 0 0 1px #F1E2C0}
-html[data-theme="light"] .p1{background:#FDECEF;color:#BE2941}
-html[data-theme="light"] .p2{background:#FDF5E6;color:#8F5B05}
-html[data-theme="light"] .p3{background:#E4F6FA;color:#0A6F8C}
-html[data-theme="light"] .p4{background:#F1F3FA;color:#59627C}
+/* ---------- Pills：元数据退成灰字，状态改成圆点 + 文字 ----------
+   【J】原来一行 5 个彩色实底药丸，当所有东西都带色就没有东西突出。
+   颜色只做信号：状态（逾期 / 阻塞 / 已完成 / 进行中 …）用圆点 + 文字；
+   元数据（日期 / 分类 / 专项名 / 分数）退成中性灰纯文字。
+
+   st 修饰类由 JS 发出（见 PSTAT / IPROG / TSSTAT 与 10 处手写药丸）：
+   带 st = 状态，不带 = 元数据。原先 cyan / gray / teal / warn 四个 class 语义重载
+   （同一 class 既当状态又当元数据），CSS 无法区分，故加 st 拆开。
+   red 恒为状态，不需要 st；.pill.rel.past / .today 由选择器已能区分。 */
+html .pill{border-radius:0;font-weight:500;padding:0;letter-spacing:0}
+
+/* 元数据：特异度 0,0,4,1，压过下方 0,0,3,1 的亮色药丸规则 */
+html .pill:not(.st):not(.red):not(.rel){
+  background:none;box-shadow:none;border:none;
+  color:var(--text-3);padding:0;border-radius:0;font-weight:500}
+html .pill.proj-link:hover{background:var(--surface-2);color:var(--text);box-shadow:none}
+
+/* 状态：圆点 + 文字 */
+html .pill.red,html .pill.st,html .pill.rel.past,html .pill.rel.today,
+html .p1,html .p2,html .p3,html .p4{
+  background:none;box-shadow:none;border:none;
+  padding:0 0 0 13px;border-radius:0;position:relative;font-weight:600}
+html .pill.red::before,html .pill.st::before,html .pill.rel.past::before,html .pill.rel.today::before,
+html .p1::before,html .p2::before,html .p3::before,html .p4::before{
+  content:"";position:absolute;left:1px;top:50%;width:6px;height:6px;border-radius:50%;
+  transform:translateY(-50%);background:currentColor}
+html .pill.red,html .pill.rel.past,html .p1{color:var(--danger)}
+html .pill.rel.today{color:var(--accent-dark)}
+html .pill.st.teal{color:var(--mint)}
+html .pill.st.warn,html .p2{color:var(--warn)}
+html .pill.st.cyan{color:var(--text-2)}
+html .pill.st.gray{color:var(--text-3)}
+html .p3{color:var(--text-2)}
+html .p4{color:var(--text-4)}
+
+/* 【J】亮色：原来的 9 条实底药丸规则已删（特异度 0,0,3,1 会压过上面的 0,0,2,1，
+   导致实底药丸上再挂一个圆点）。亮色只需修两个压不住白底的色：
+     --mint #0F9D74 压白底 3.45、--accent-dark #7666F5 压白底 4.21，都不过 AA，
+     改用阶段 B3 建的文字专用色 --mint-ink 6.24 / --accent-ink。 */
+html[data-theme="light"] .pill.st.teal{color:var(--mint-ink)}
+html[data-theme="light"] .pill.rel.today{color:var(--accent-ink)}
 
 /* ---------- 日程分类色（5 类 + 无分类） ----------
    【B3】原先由 JS 用 SCATCOLOR 硬编码 hex 内联写入，共 4 处：
@@ -1614,16 +1619,20 @@ html .f label{color:var(--text-3);letter-spacing:.6px;font-size:10.5px}
 .heat-grid .heat-col{display:grid;grid-template-rows:repeat(7,1fr);gap:3px}
 .heat-grid .heat-cell{width:100%;height:auto;aspect-ratio:1}
 
-/* ---------- 分段控件 ---------- */
-html .seg{background:var(--bg-2);border-radius:12px;padding:3px;border:1px solid var(--line-soft)}
-html .seg button{border-radius:9px;font-weight:620;color:var(--text-3)}
+/* ---------- 分段控件 ----------
+   【J】选中段用灰阶浮起，不用强调色（iOS 做法）。强调色留给「交互选中」这一件事，
+   分段控件、筛选 chip 这类「当前视图」状态用中性浮起，避免满屏蓝色。
+   亮色下 --bg-2 #EBEDF9 与 --surface-2 #F7F8FE 只差 1.10:1，等于没选中，
+   故亮色选中段改用 --surface + 发丝边框。 */
+html .seg{background:var(--bg-2);border-radius:9px;padding:2px;border:none}
+html .seg button{border-radius:7px;font-weight:620;color:var(--text-3)}
 html .seg button:hover{color:var(--text)}
 html .seg button.on{
-  background:linear-gradient(135deg,rgba(124,108,255,.95),rgba(99,85,240,.85));
-  color:#fff;box-shadow:0 4px 14px rgba(108,92,231,.35);
+  background:var(--surface-2);
+  color:var(--text);box-shadow:none;
 }
-html[data-theme="light"] .seg button.on{color:#fff}
-html .seg button.on .cnt{background:rgba(255,255,255,.22);color:#fff}
+html[data-theme="light"] .seg button.on{background:var(--surface);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+html .seg button.on .cnt{background:var(--line-soft);color:var(--text-2)}
 html .seg button .cnt{background:var(--line-soft);color:var(--text-3)}
 
 /* ---------- 任务行 ---------- */
@@ -1632,19 +1641,19 @@ html .item.pr1::before{background:linear-gradient(180deg,#FB7185,#F472B6)}
 html .item.pr2::before{background:linear-gradient(180deg,#FBBF24,#FB923C)}
 html .item.pr3::before{background:linear-gradient(180deg,#22D3EE,#38BDF8)}
 html .item.pr4::before{background:linear-gradient(180deg,#44527A,#33415F)}
-html .item.od{
-  background:linear-gradient(90deg,rgba(251,113,133,.11),rgba(251,113,133,.03) 56%,transparent 84%);
-}
-html .item.od .it-title{color:#FFB3C0}
-html[data-theme="light"] .item.od .it-title{color:#C22F44}
+/* 【J】逾期行去掉整行红渐变底，靠发丝线分隔 + 标题红字 + 左侧 3px 竖条传达。
+   整行铺色会让「逾期」在长列表里变成一片色块，反而看不出哪几条。 */
+html .item.od{background:none}
+html .item.od .it-title{color:var(--danger)}
+html[data-theme="light"] .item.od .it-title{color:var(--danger-ink)}
 html .item.done .it-title{text-decoration-color:var(--text-4);color:var(--text-3)}
 html .chk{border-radius:7px;border-color:var(--bd-hi);background:var(--surface-2)}
-html .chk:hover{border-color:var(--accent);background:var(--accent-soft2);box-shadow:0 0 0 4px rgba(124,108,255,.10)}
+html .chk:hover{border-color:var(--accent);background:var(--accent-soft2);box-shadow:0 0 0 4px var(--ring)}
 html .chk.on{
-  background:linear-gradient(135deg,#8F7DFF,#5B52F0);border-color:#8F7DFF;
-  box-shadow:0 3px 12px rgba(108,92,231,.45);
+  background:var(--accent);border-color:var(--accent);
+  box-shadow:none;
 }
-html .chk.rep.on{background:linear-gradient(135deg,#22D3EE,#0891B2);border-color:#22D3EE;color:#04212B}
+html .chk.rep.on{background:var(--cyan);border-color:var(--cyan);color:#04121F}
 html .chk-lb.on{color:var(--accent-deep)}
 html .it-title{font-weight:560;letter-spacing:-.05px}
 html .dgroup .list{border-left:2px solid var(--line)}
@@ -1663,19 +1672,22 @@ html .proj{border-radius:14px;border-color:var(--line-soft)}
 html .proj::after{height:3px;background:linear-gradient(90deg,var(--accent),var(--cyan),var(--pink))}
 html .proj.blocked::after{background:linear-gradient(90deg,#FB7185,#FBBF24)}
 html .tag-chip{border-radius:999px}
+/* 【J】筛选 chip 选中用灰阶浮起，与分段控件同一套语言（亮色补发丝边框，见 .seg） */
 html .tag-chip.on{
-  background:linear-gradient(135deg,#8F7DFF,#5B52F0);border-color:transparent;color:#fff;
-  box-shadow:0 6px 18px rgba(108,92,231,.32);
+  background:var(--surface-2);border-color:transparent;color:var(--text);
+  box-shadow:none;
 }
-html[data-theme="light"] .tag-chip.on{color:#fff}
+html[data-theme="light"] .tag-chip.on{background:var(--surface);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
 html .stat{border-radius:14px;border-color:var(--line-soft)}
+/* 【J】大数字去掉紫→青渐变字，回归纯色。渐变字在扁平界面里是唯一的装饰性彩色，
+   会把注意力从「这个数字是多少」拉到「这个字好花」。 */
 html .stat .n{
   font-family:var(--serif);font-weight:750;letter-spacing:-1.2px;
-  background:linear-gradient(135deg,#BCB2FF,#7C6CFF 45%,#22D3EE);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  color:var(--text);
 }
-html[data-theme="light"] .stat .n{background:linear-gradient(135deg,#4B3FD6,#6355F0 45%,#0891B2);-webkit-background-clip:text;background-clip:text}
-html .stat.red .n{background:linear-gradient(135deg,#FB7185,#FBBF24);-webkit-background-clip:text;background-clip:text}
+html[data-theme="light"] .stat .n{color:var(--text)}
+html .stat.red .n{color:var(--danger)}
+html[data-theme="light"] .stat.red .n{color:var(--danger-ink)}
 html .bar-track{background:var(--bg-2);box-shadow:inset 0 1px 3px rgba(0,0,0,.18)}
 html .bar-fill{background:linear-gradient(90deg,var(--accent),var(--cyan))}
 /* 【A3】复盘页条形色改用语义令牌，取代 JS 模板里的内联硬编码 hex。
@@ -1781,24 +1793,26 @@ html .lang-btn{
 html .lang-btn:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-soft2)}
 html ::-webkit-scrollbar-thumb{background:var(--scroll);border-color:transparent}
 html ::-webkit-scrollbar-thumb:hover{background:var(--scroll-hi)}
-html ::selection{background:rgba(124,108,255,.35);color:#fff}
-html[data-theme="light"] ::selection{background:rgba(99,85,240,.22);color:#141A2E}
+/* 【J】选中高亮改用强调色，不再用紫 */
+html ::selection{background:rgba(10,132,255,.35);color:#fff}
+html[data-theme="light"] ::selection{background:rgba(10,132,255,.22);color:#141A2E}
 
 /* ---------- 窄屏：顶部条与卡片圆角收一档 ---------- */
 @media(max-width:860px){
+  /* 【J】侧栏改顶栏后不再铺渐变和投影，靠发丝线与主区分隔 */
   html .nav{
-    background:linear-gradient(180deg,rgba(12,18,38,.96),rgba(8,13,26,.94));
+    background:var(--bg);
     border-bottom:1px solid var(--line-soft);
-    box-shadow:0 12px 30px rgba(4,7,15,.4);
+    box-shadow:none;
   }
-  html[data-theme="light"] .nav{background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(248,249,255,.95));box-shadow:0 8px 24px rgba(23,32,66,.07)}
-  html .hero{border-radius:18px}
+  html[data-theme="light"] .nav{background:var(--bg);box-shadow:none}
+  html .hero{border-radius:0}
   html .hero h1{font-size:23px}
   html .topbar h1{font-size:20px}
-  html .card{border-radius:16px}
+  html .card{border-radius:var(--radius)}
   html .nav-item{padding:10px 14px;border-radius:11px}
   html .nav-item.on::before{display:none}
-  html .nav-item.on{box-shadow:0 6px 16px rgba(108,92,231,.22)}
+  html .nav-item.on{box-shadow:none}
 }
 @media print{
   html body{background:#fff}
@@ -3211,20 +3225,24 @@ const PRIO = {
   3: { n: T('prio3'), s: T('prio3s'), c: 'p3' },
   4: { n: T('prio4'), s: T('prio4s'), c: 'p4' }
 };
+/* 【J】c 字段带 st 修饰类 = 状态药丸（渲染成圆点 + 文字）；不带 st = 元数据（退成中性灰字）。
+   原本 cyan / gray / teal / warn 四个 class 语义重载——同一 class 既当状态又当元数据
+   （如 IPROG.done 用 cyan，到期日也用 cyan），CSS 无法区分，故加 st 拆开。
+   red 恒为状态，不需要 st。 */
 const PSTAT = {
-  active:  { n: T('stActive'),  c: 'teal', i: 'play' },
-  blocked: { n: T('stBlocked'), c: 'red',  i: 'block' },
-  done:    { n: T('stDone'), c: 'gray', i: 'ok' }
+  active:  { n: T('stActive'),  c: 'teal st', i: 'play' },
+  blocked: { n: T('stBlocked'), c: 'red st',  i: 'block' },
+  done:    { n: T('stDone'), c: 'gray st', i: 'ok' }
 };
 /* 任务分类（工作日记与检查任务共用一套口径，统计时可直接合并） */
 const CATKEYS = ['cat1','cat2','cat3','cat4','cat5','cat6','cat7','cat8','cat9'];
 const catName = c => (c && CATKEYS.indexOf(c) >= 0) ? T(c) : T('catNone');
 /* 检查进度：未检查 → 已检查 → 待复查 → 已复查 */
 const IPROG = {
-  todo:      { n: T('progTodo'),      c: 'gray', step: 0 },
-  done:      { n: T('progDone'),      c: 'cyan', step: 1 },
-  wait:      { n: T('progWait'),      c: 'warn', step: 2 },
-  rechecked: { n: T('progRechecked'), c: 'teal', step: 3 }
+  todo:      { n: T('progTodo'),      c: 'gray st', step: 0 },
+  done:      { n: T('progDone'),      c: 'cyan st', step: 1 },
+  wait:      { n: T('progWait'),      c: 'warn st', step: 2 },
+  rechecked: { n: T('progRechecked'), c: 'teal st', step: 3 }
 };
 const IPROGKEYS = ['todo','done','wait','rechecked'];
 /* 检查结果 */
@@ -3877,9 +3895,9 @@ const someday = () => S.tasks.filter(k => !k.done && !k.due).sort((a,b) => a.pri
 /* 未办 = 没勾完成；办理中 = 已完成但还没汇报；已办结 = 完成且已汇报（机关口径的销号） */
 const taskState = k => (k.done && k.reported) ? 'closed' : (k.done ? 'doing' : 'todo');
 const TSSTAT = {
-  todo:   { n: T('stTodo'),   c: 'gray' },
-  doing:  { n: T('stDoing'),  c: 'cyan' },
-  closed: { n: T('stClosed'), c: 'teal' }
+  todo:   { n: T('stTodo'),   c: 'gray st' },
+  doing:  { n: T('stDoing'),  c: 'cyan st' },
+  closed: { n: T('stClosed'), c: 'teal st' }
 };
 
 /* ---------- 检查任务 ---------- */
@@ -4297,7 +4315,7 @@ function renderFocus() {
   if (!od.length && !st.length && !rc.length && stuLogged(TODAY())) {
     morphHtml($('focus'), `<div class="focus clear">
       <div class="focus-h">${I.calm}<h2>${T('focusTitle')}</h2>
-        <div class="sp"><span class="pill teal">${T('focusClearPill')}</span></div></div>
+        <div class="sp"><span class="pill teal st">${T('focusClearPill')}</span></div></div>
       <div class="focus-b"><div class="allclear">${I.ok}<span>${T('focusClearText')}</span></div></div></div>`);
     return;
   }
@@ -4309,14 +4327,14 @@ function renderFocus() {
     rows.push(`<div class="frow"><span class="dot"></span>
       <div class="ft"><b>${T('blkFilled', stuToday.blocks.length)}</b>
         <span>${T('stuTodayTodo')}</span></div>
-      <div class="fa"><span class="pill warn">${T('blkTitle')}</span>
+      <div class="fa"><span class="pill warn st">${T('blkTitle')}</span>
         <button class="btn btn-sm" data-act="stu-load-today">${I.check}${T('stuFormTitle')}</button></div></div>`);
   }
   if (!stuToday) {
     rows.push(`<div class="frow"><span class="dot"></span>
       <div class="ft"><b>${T('stuTodayTodo')}</b>
         <span>${T('stuSub')}</span></div>
-      <div class="fa"><span class="pill warn">${T('stuToday')}</span>
+      <div class="fa"><span class="pill warn st">${T('stuToday')}</span>
         <button class="btn btn-sm" data-act="stu-load-today">${I.book}${T('stuFormTitle')}</button></div></div>`);
   }
   od.forEach(k => rows.push(`<div class="frow"><span class="dot"></span>
@@ -4329,7 +4347,7 @@ function renderFocus() {
     rows.push(`<div class="frow"><span class="dot"></span>
     <div class="ft"><b>${esc(p.name)}</b>
       <span>${T('fProjBlocked')} · <strong style="color:var(--danger)">${esc(p.blocker || T('fNoReason'))}</strong>${p.next ? ' · ' + T('fNextStep') + esc(p.next) : ''}${g.total ? ` · ${T('fLinked', g.done, g.total)}` : ''}</span></div>
-    <div class="fa"><span class="pill red">${T('pillBlocked')}</span>
+    <div class="fa"><span class="pill red st">${T('pillBlocked')}</span>
       ${g.total ? `<button class="btn btn-sm" data-act="filter-proj" data-id="${p.id}">${I.task}${T('btnSeeTasks')}</button>` : ''}
       <button class="btn btn-sm" data-act="goproj" data-id="${p.id}">${T('btnHandle')}</button></div></div>`); });
   rc.forEach(x => {
@@ -4345,8 +4363,8 @@ function renderFocus() {
   morphHtml($('focus'), `<div class="focus">
     <div class="focus-h">${I.alert}<h2>${T('focusTitle')}</h2>
       <div class="sp">
-        ${od.length || st.length ? `<span class="pill red">${T('focusPill', od.length, st.length)}</span>` : ''}
-        ${rc.length ? `<span class="pill warn">${T('focusPillIns', rc.length)}</span>` : ''}
+        ${od.length || st.length ? `<span class="pill red st">${T('focusPill', od.length, st.length)}</span>` : ''}
+        ${rc.length ? `<span class="pill warn st">${T('focusPillIns', rc.length)}</span>` : ''}
         ${od.length ? `<button class="btn btn-sm" data-act="roll-all">${I.fwd}${T('rollAll')}</button>` : ''}
         ${rc.length ? `<button class="btn btn-sm" data-act="go" data-to="inspect">${I.shield}${T('navInspect')}</button>` : ''}
         ${!stuLogged(TODAY()) ? `<button class="btn btn-sm" data-act="go" data-to="study">${I.book}${T('navStudy')}</button>` : ''}
@@ -4500,7 +4518,7 @@ function taskRow(k) {
         ${k.cat ? `<span class="pill gray">${catName(k.cat)}</span>` : ''}
         <span class="pill ${od?'red':(k.done?'gray':'cyan')}">${k.done ? esc(T('doneAt', k.doneAt?clock(k.doneAt):'')) : esc(human(k.due))}</span> <!-- // modified -->
         ${pn ? `<button class="pill proj-link" data-act="filter-proj" data-id="${k.pid}" title="${T('filterByProj')}">${I.proj}${esc(pn)}</button>` : ''}
-        ${k.rolls ? `<span class="pill warn">${T('rollsPill', k.rolls)}</span>` : ''}
+        ${k.rolls ? `<span class="pill warn st">${T('rollsPill', k.rolls)}</span>` : ''}
         ${k.carried === TODAY() && !k.done ? `<span class="pill gray">${T('carriedPill')}</span>` : ''}
       </div></div>
     <div class="it-act">
@@ -4971,7 +4989,7 @@ function personalRow(k) {
         <span class="pill ${PRIO[k.prio].c}">${PRIO[k.prio].n}</span>
         ${pcatNames(k.cat).map(n => `<span class="pill gray">${esc(n)}</span>`).join('')}
         <span class="pill ${od?'red':(k.done?'gray':'cyan')}">${k.done ? esc(T('pDoneAt', k.doneAt?clock(k.doneAt):'')) : esc(human(k.due))}</span> <!-- // modified -->
-        ${k.rolls ? `<span class="pill warn">${T('rollsPill', k.rolls)}</span>` : ''}
+        ${k.rolls ? `<span class="pill warn st">${T('rollsPill', k.rolls)}</span>` : ''}
       </div>
       ${k.note ? `<div style="font-size:12.5px;color:var(--text-3);margin-top:3px;white-space:pre-wrap;word-break:break-word">${esc(k.note)}</div>` : ''}</div>
     <div class="it-act">
@@ -5299,7 +5317,7 @@ function noteCard(n) {
     </div>
     <p>${esc(n.text)}</p>
     <div class="nf">${(n.tags||[]).map(x => `<button class="pill teal" data-act="tag" data-t="${esc(x)}">#${esc(x)}</button>`).join('')}
-    ${n.pin ? `<span class="pill warn">${T('nPin')}</span>` : ''}
+    ${n.pin ? `<span class="pill warn st">${T('nPin')}</span>` : ''}
     <time>${clock(n.createdAt)}</time></div></div>`;
 }
 /* ================= 【v13】学习计划（源自《日记·时间规划·学习计划表》） =================
@@ -6158,7 +6176,7 @@ function vReview() {
         </div></div>`;
     })()
   + `<div class="card"><div class="card-h">${I.alert}<h2>${T('blockSummary')}</h2>
-      <div class="sp"><span class="pill ${(od.length+st.length)?'red':'teal'}">${T('blockUnit', od.length + st.length)}</span></div></div>
+      <div class="sp"><span class="pill ${(od.length+st.length)?'red st':'teal st'}">${T('blockUnit', od.length + st.length)}</span></div></div>
       <div class="card-b">${(od.length || st.length) ? `
         ${st.map(p => { const g = projProgress(p.id);
           return `<div class="blk"><b>${esc(p.name)}</b> · ${T('blkProjStuck')}<span>${esc(p.blocker||T('fNoReason'))}</span>${p.next?`<br><span style="color:var(--text-3)">${T('blkNextStep')}${esc(p.next)}</span>`:''}${g.total?`<br><span style="color:var(--text-3)">${T('blkLinked', g.done, g.total, g.od.length)}</span>`:''}</div>`; }).join('')}
