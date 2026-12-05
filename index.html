@@ -1296,6 +1296,9 @@ html[data-theme="light"]{
   --on-solid:#FFFFFF;
   --btn:#0070E0;
   --btn-hi:#0078EA;
+  /* 【E4】固定品牌色：只给「独立于主题的浅色页面」用（导出中转页在系统浏览器里打开，
+     拿不到页面的 data-theme，所以不能直接继承 --accent）。值恒等于亮色主色。 */
+  --brand-fixed:#0068D9;
 }
 
 /* ---------- 页面底 ----------
@@ -3505,10 +3508,13 @@ function openSaveWindow(name, blob){
       const mime = blob.type || 'application/octet-stream';
       const safeName = String(name).replace(/[<>&"]/g, '');
       const hint = String(T('dlWinHint')).replace(/[<>&]/g, '');
+      /* 【E4】中转页是独立浅色页面，不跟主题走：按钮色从 --brand-fixed 读，
+         不再写死旧紫 #6355F0（换主色时才不会漏掉这里）。 */
+      const brand = (getComputedStyle(document.documentElement).getPropertyValue('--brand-fixed') || '').trim() || '#0068D9';
       const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + safeName + '</title></head>'
         + '<body style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;padding:56px 24px;text-align:center;background:#f6f7f9;color:#222">'
         + '<p style="font-size:15px;margin:0 0 22px">' + hint + '</p>'
-        + '<a id="d" href="#" download="' + safeName + '" style="display:inline-block;padding:13px 30px;background:#6355F0;color:#fff;border-radius:10px;text-decoration:none;font-size:16px">' + safeName + '</a>'
+        + '<a id="d" href="#" download="' + safeName + '" style="display:inline-block;padding:13px 30px;background:' + brand + ';color:#fff;border-radius:10px;text-decoration:none;font-size:16px">' + safeName + '</a>'
         + '<scr' + 'ipt>'
         + 'var b64="' + b64 + '",bin=atob(b64),u8=new Uint8Array(bin.length);'
         + 'for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);'
