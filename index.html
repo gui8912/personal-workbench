@@ -4080,12 +4080,128 @@ const NAV_SEARCH = { k: 'search', n: T('navSearch'), i: 'search' };
 const NAV_SYS = { k: 'backup', n: T('navBackup'), i: 'db' };
 const $ = id => document.getElementById(id);
 
+/* ================= 【D1】DOM 局部更新（morph） =================
+   改前 render() 是 $('view').innerHTML = v()：整块销毁重建。后果是每次 render() 都会
+   丢掉焦点、输入框里已打的字、光标位置、滚动位置。bind() 里那句
+   「这里不整表重渲染——否则每点一下都会重跑 render() 抢走焦点、textarea 里已打的字也会丢」
+   就是被这个架构逼出来的绕行补丁。
+
+   morph 的做法：新 HTML 解析到离屏 <template>，和现有 DOM 逐节点比对，
+   标签相同就原地复用（只同步属性和文本），不同才替换。这样元素身份保住，
+   焦点 / 光标 / 滚动位置 / 未提交的输入内容自然都还在，
+   bind() 里用 .onclick = 赋值的 handler 也跟着元素一起留住。 */
+
+/* select 的「默认选中项」：带 selected 属性的 option，没有就是第一个 */
+const selDefault = el => { const o = [...el.options]; const i = o.findIndex(x => x.hasAttribute('selected')); return i < 0 ? 0 : i; };
+
+function morphNode(fromEl, toEl) {
+  if (fromEl.nodeType !== toEl.nodeType || fromEl.nodeName !== toEl.nodeName) {
+    return toEl.cloneNode(true);            /* 标签或节点类型不同，只能换 */
+  }
+  if (fromEl.nodeType === 3) {              /* 文本节点 */
+    if (fromEl.nodeValue !== toEl.nodeValue) fromEl.nodeValue = toEl.nodeValue;
+    return fromEl;
+  }
+  if (fromEl.nodeType !== 1) return fromEl; /* 注释等，原样留着 */
+
+  const isSel = fromEl.nodeName === 'SELECT';
+  const oldSelDef = isSel ? selDefault(fromEl) : -1;
+  const newSelDef = isSel ? selDefault(toEl) : -1;
+
+  syncAttrs(fromEl, toEl);
+
+  /* textarea 的内容是 property（子节点只是默认值），走 morphChildren 会把用户打的字冲掉 */
+  if (fromEl.nodeName === 'TEXTAREA') {
+    if (fromEl.defaultValue !== toEl.defaultValue && fromEl !== document.activeElement) {
+      fromEl.value = toEl.value;
+    }
+    return fromEl;
+  }
+  morphChildren(fromEl, toEl);
+
+  /* option 的 selected 属性已由 morphChildren 同步，但浏览器不会据此更新 select.value。
+     只在「默认选中项变了」时才写 property —— 用户手动选过的值不能被模型默认值冲掉。
+     筛选器的 select 靠这条同步（ui 变了 → 新 HTML 的 selected 跟着变）；
+     表单里的 select（如 #tPrio 默认选中「中」）默认项不变，用户选的值原样留着。 */
+  if (isSel && oldSelDef !== newSelDef) fromEl.value = toEl.value;
+  return fromEl;
+}
+
+/* 同步属性。表单控件的 value/checked 是 property，setAttribute 改不动已经交互过的控件，
+   所以要在属性同步之外单独处理；而且只在「默认值变了」时才写 property ——
+   否则用户正在输入的内容会被模型值冲掉。 */
+function syncAttrs(fromEl, toEl) {
+  const oldValAttr = fromEl.getAttribute('value');
+  const oldChkAttr = fromEl.getAttribute('checked');
+
+  const newNames = new Set();
+  for (const a of toEl.attributes) newNames.add(a.name);
+  for (const a of Array.from(fromEl.attributes)) {
+    if (!newNames.has(a.name)) fromEl.removeAttribute(a.name);
+  }
+  for (const a of toEl.attributes) {
+    if (fromEl.getAttribute(a.name) !== a.value) fromEl.setAttribute(a.name, a.value);
+  }
+
+  /* select 的 value 在 morphNode 里处理（要等 option 子节点同步完） */
+  if (fromEl.nodeName === 'INPUT') {
+    const type = (fromEl.type || '').toLowerCase();
+    if (type === 'checkbox' || type === 'radio') {
+      if (oldChkAttr !== toEl.getAttribute('checked')) fromEl.checked = toEl.checked;
+    } else if (oldValAttr !== toEl.getAttribute('value')) {
+      fromEl.value = toEl.value;
+    }
+  }
+}
+
+function morphChildren(fromEl, toEl) {
+  const oldCh = Array.from(fromEl.childNodes);
+  const newCh = Array.from(toEl.childNodes);
+  const used = new Array(oldCh.length).fill(false);
+  const target = [];
+  let cursor = 0;
+
+  for (const n of newCh) {
+    const nId = n.nodeType === 1 ? n.id : '';
+    let k = -1;
+    if (nId) {                                /* 1) 有 id 的先按 id 精确配对 */
+      for (let i = cursor; i < oldCh.length; i++) {
+        if (!used[i] && oldCh[i].nodeType === 1 && oldCh[i].id === nId) { k = i; break; }
+      }
+    }
+    if (k < 0) {                              /* 2) 否则在 cursor 附近找同标签节点 */
+      const lim = Math.min(cursor + 8, oldCh.length);
+      for (let i = cursor; i < lim; i++) {
+        if (!used[i] && oldCh[i].nodeName === n.nodeName) { k = i; break; }
+      }
+    }
+    if (k >= 0) { used[k] = true; cursor = k + 1; target.push(morphNode(oldCh[k], n)); }
+    else target.push(n.cloneNode(true));      /* 3) 找不到就新建 */
+  }
+
+  /* 把 DOM 重排成 target 的顺序：insertBefore 对已在树里的节点是「移动」而非复制，身份保住 */
+  let ref = fromEl.firstChild;
+  for (const node of target) {
+    if (node === ref) { ref = ref.nextSibling; continue; }
+    fromEl.insertBefore(node, ref);
+  }
+  while (ref) { const next = ref.nextSibling; fromEl.removeChild(ref); ref = next; }
+}
+
+/* 把一段 HTML 增量应用到 el 上（替代 el.innerHTML = html） */
+function morphHtml(el, html) {
+  if (!el) return;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  morphChildren(el, tpl.content);
+}
+
 function render() {
   renderNav();
-  $('hero').innerHTML = ui.view === 'focus' ? heroBanner() : '';
+  morphHtml($('hero'), ui.view === 'focus' ? heroBanner() : '');
   renderNudge(); renderFocus();
   const v = { focus: vFocus, search: vSearch, tasks: vTasks, inspect: vInspect, schedule: vSchedule, personal: vPersonal, study: vStudy, studyData: vStudyData, notes: vNotes, projects: vProjects, review: vReview, backup: vBackup }[ui.view];
-  $('view').innerHTML = v();
+  morphHtml($('view'), v());
   bind();
   try { window.__syncMount && window.__syncMount(); } catch (_) {} /* 【v17】渲染后把同步徽标重新挂到右上角占位 */
 }
@@ -4127,14 +4243,14 @@ function renderNav() {
     return `<button class="nav-item${ui.view===x.k?' on':''}" data-nav="${x.k}">${I[x.i]}<span>${x.n}</span>
       <span class="nav-count${hot?' hot':''}${c?'':' zero'}">${c}</span></button>`;
   };
-  $('navScroll').innerHTML = NAV_GROUPS.map(G => {
+  morphHtml($('navScroll'), NAV_GROUPS.map(G => {
     const items = NAV.filter(x => x.g === G.g);
     if (!items.length) return '';
     return `<div class="nav-grp"><div class="nav-grp-h">${G.n}</div>${items.map(itemHtml).join('')}</div>`;
-  }).join('');
+  }).join(''));
   /* 【C1】数据说明在页脚，单独一格 */
   const sysSlot = $('navSys');
-  if (sysSlot) sysSlot.innerHTML = itemHtml(NAV_SYS);
+  if (sysSlot) morphHtml(sysSlot, itemHtml(NAV_SYS));
   $('navFoot').textContent = T('footRecords', total())
     + (S.meta.lastExport ? T('footBackedAt', clock(S.meta.lastExport)) : T('footNeverBacked'));
   // 移动端：让选中项自动滚入视野（数据说明在页脚，不在 navScroll 里，所以要一起找）
@@ -4148,7 +4264,7 @@ function renderNav() {
 
 /* ---------- 导出提醒（已移除，数据云端同步） ---------- */
 function renderNudge() {
-  $('nudge').innerHTML = '';
+  morphHtml($('nudge'), '');
 }
 
 /* ---------- 今日焦点条 ---------- */
@@ -4161,10 +4277,10 @@ function renderFocus() {
       const td = TODAY(), sr = stuByDate(td);
       const bn = sr && sr.blocks ? sr.blocks.length : 0;
       if (stuLogged(td)) {
-        $('focus').innerHTML = `<div class="mini-ok">${I.ok}<div class="mt">${esc(td)} · ${T('stuMinUnit', sr.mins)}${sr.score ? ' · ' + sr.score + T('stuStreakUnit') : ''}${sr.content ? ' · ' + esc(sr.content.slice(0, 40)) : ''}</div></div>`;
+        morphHtml($('focus'), `<div class="mini-ok">${I.ok}<div class="mt">${esc(td)} · ${T('stuMinUnit', sr.mins)}${sr.score ? ' · ' + sr.score + T('stuStreakUnit') : ''}${sr.content ? ' · ' + esc(sr.content.slice(0, 40)) : ''}</div></div>`);
       } else {
-        $('focus').innerHTML = `<div class="mini-alert">${I.alert}<div class="mt">${bn ? T('blkFilled', bn) + ' · ' + T('stuTodayTodo') : T('stuTodayTodo')}</div>
-           <button class="btn btn-sm" data-act="stu-load-today">${I.book}${T('stuFormTitle')}</button></div>`;
+        morphHtml($('focus'), `<div class="mini-alert">${I.alert}<div class="mt">${bn ? T('blkFilled', bn) + ' · ' + T('stuTodayTodo') : T('stuTodayTodo')}</div>
+           <button class="btn btn-sm" data-act="stu-load-today">${I.book}${T('stuFormTitle')}</button></div>`);
       }
       return;
     }
@@ -4173,14 +4289,14 @@ function renderFocus() {
        （cnt.focus = overdue + stuck + recheckDue），等于在 10 个页面各重复一遍同一件事，
        还每页占一条红条。徽标已经承担了这个信号，删掉。
        学习页那条保留：它给的是今天的学习时长/评分 + 一键去打卡，导航徽标只有 0/1，给不了这个。 */
-    $('focus').innerHTML = '';
+    morphHtml($('focus'), '');
     return;
   }
   if (!od.length && !st.length && !rc.length && stuLogged(TODAY())) {
-    $('focus').innerHTML = `<div class="focus clear">
+    morphHtml($('focus'), `<div class="focus clear">
       <div class="focus-h">${I.calm}<h2>${T('focusTitle')}</h2>
         <div class="sp"><span class="pill teal">${T('focusClearPill')}</span></div></div>
-      <div class="focus-b"><div class="allclear">${I.ok}<span>${T('focusClearText')}</span></div></div></div>`;
+      <div class="focus-b"><div class="allclear">${I.ok}<span>${T('focusClearText')}</span></div></div></div>`);
     return;
   }
   const rows = [];
@@ -4224,7 +4340,7 @@ function renderFocus() {
       <button class="btn btn-sm" data-act="ins-rechecked" data-id="${x.id}">${I.check}${T('btnInsRechecked')}</button>
       <button class="btn btn-sm" data-act="edit-ins" data-id="${x.id}">${I.edit}${T('btnHandle')}</button></div></div>`);
   });
-  $('focus').innerHTML = `<div class="focus">
+  morphHtml($('focus'), `<div class="focus">
     <div class="focus-h">${I.alert}<h2>${T('focusTitle')}</h2>
       <div class="sp">
         ${od.length || st.length ? `<span class="pill red">${T('focusPill', od.length, st.length)}</span>` : ''}
@@ -4233,7 +4349,7 @@ function renderFocus() {
         ${rc.length ? `<button class="btn btn-sm" data-act="go" data-to="inspect">${I.shield}${T('navInspect')}</button>` : ''}
         ${!stuLogged(TODAY()) ? `<button class="btn btn-sm" data-act="go" data-to="study">${I.book}${T('navStudy')}</button>` : ''}
       </div></div>
-    <div class="focus-b">${rows.join('')}</div></div>`;
+    <div class="focus-b">${rows.join('')}</div></div>`);
 }
 
 /* ================= 视图 ================= */
@@ -7013,6 +7129,9 @@ function bind() {
     const due = $('tDue').value || '';
     ui.taskFilter = (due && due > TODAY()) ? 'upcoming' : 'today';
     save(true); render();
+    /* 【D1】改前这里靠 render() 整块重建来清空表单。morph 之后元素身份保住了，
+       标题会留着上一条的内容 —— 所以提交后的清空改成显式 reset()。 */
+    { const f2 = $('taskForm'); if (f2) f2.reset(); }
     toast(pid ? T('tAddedTo', projName(pid)) : T('tAdded'));
     setTimeout(() => { const i = $('tTitle'); if (i) i.focus(); }, 40);
   };
@@ -7122,6 +7241,8 @@ function bind() {
     reseqIns();
     ui.insFilter = '';
     save(true); render(); toast(T('tInsAdded'));
+    /* 【D1】提交后显式清空，不再依赖 render() 重建 */
+    { const f2 = $('insForm'); if (f2) f2.reset(); }
     setTimeout(() => { const i = $('iTarget'); if (i) i.focus(); }, 40);
   };
   // 台账里的下拉框：改完直接生效并同步
@@ -7178,6 +7299,8 @@ function bind() {
       if (!hit) ui.personalCatFilter = '';
     }
     save(true); render(); toast(T('pAdded'));
+    /* 【D1】提交后显式清空，不再依赖 render() 重建 */
+    { const f2 = $('personalForm'); if (f2) f2.reset(); }
     setTimeout(() => { const i = $('pTitle'); if (i) i.focus(); }, 40);
   };
   /* 【v13】分类标签多选器（新增个人事项表单） */
@@ -7211,6 +7334,8 @@ function bind() {
     const tags = ($('nTags').value || '').split(/[,，;；\s]+/).map(x => x.replace(/^#/, '').trim()).filter(Boolean).slice(0, 6);
     S.notes.unshift({ id: uid(), text: v, tags: [...new Set(tags)], createdAt: Date.now(), updatedAt: Date.now() });
     save(true); render(); toast(T('tNoted'));
+    /* 【D1】提交后显式清空，不再依赖 render() 重建 */
+    { const f2 = $('noteForm'); if (f2) f2.reset(); }
     setTimeout(() => { const i = $('nText'); if (i) i.focus(); }, 40);
   };
   const pf = $('projForm');
@@ -7222,6 +7347,8 @@ function bind() {
     S.projects.unshift({ id: nid, name: v, stage: $('pStage').value.trim(), next: $('pNext').value.trim(),
       blocker: $('pBlock').value.trim(), status: $('pStat').value, updatedAt: Date.now() });
     save(true); render(); toast(T('tProjAdded'));
+    /* 【D1】提交后显式清空，不再依赖 render() 重建 */
+    { const f2 = $('projForm'); if (f2) f2.reset(); }
   };
   const q = $('nQ');
   if (q) {
