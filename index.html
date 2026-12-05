@@ -963,7 +963,8 @@ html .wk-ev:hover{filter:brightness(1.06)}
   .stu-dim .dsb{flex:1 1 0;width:auto;height:44px;border-radius:8px}
 }
 /* ---------- 【v14】学习时间块（按小时 + 四态 + 时长对账） ---------- */
-/* 一行 = 小时 + 状态块 + 内容输入。状态块点一下循环，不触发整页重渲染（否则输入框会失焦丢字） */
+/* 一行 = 小时 + 状态块 + 内容输入。状态块点一下循环，不触发整页重渲染。
+   【D3】原理由是「否则输入框会失焦丢字」，morph 之后不成立了；保留就地改 class 是为了省一次整页比对。 */
 .blk-row{display:grid;grid-template-columns:52px 74px minmax(0,1fr);gap:9px;align-items:center;padding:6px 0}
 .blk-row + .blk-row{border-top:0.5px solid var(--line-soft)}
 .blk-h{font-size:12.5px;color:var(--text-2);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
@@ -2897,7 +2898,8 @@ const STU_DIM_LBL = () => (LANG === 'en' ? STU_DIM_EN : STU_DIM_CN);
    记录负担趋近于零。与已有的「专注」状态天然对齐，不新增页面（仍住在时间块卡里）。
 
    三条硬约束（都来自这个项目踩过的坑）：
-   1) 计时**绝不调 render()**：整页重渲染会让同页输入框失焦丢字。tick 只改文本节点与进度条宽度。
+   1) 计时**绝不调 render()**：每秒一次整页比对是白烧 CPU。tick 只改文本节点与进度条宽度。
+      （【D3】原理由「整页重渲染会让同页输入框失焦丢字」在 morph 之后已不成立，换成性能理由。）
    2) 走**墙钟**而不是累加计数：endAt - Date.now()，这样切页、切标签、甚至刷新都不丢时间。
    3) 页面关着时到期的不自动补记：可能你人根本没在学，写进去就是脏数据 —— 只提示、不落库。
 
@@ -4776,7 +4778,7 @@ function openInsBatchDlg() {
     if (b.dataset.r === '1') { if (openInsImport()) m.remove(); return; }
     m.remove();
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); mountModal(m);
 }
 function openInsImport() {
   const ta = $('insPaste');
@@ -4829,7 +4831,7 @@ function openInsImport() {
     }
     m.remove();
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); mountModal(m);
   return true; /* 【v17】供调用方判断解析是否成功进入预览 */
 }
 
@@ -5064,7 +5066,7 @@ function openPersonalEdit(id) {
     }
     m.remove();
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); mountModal(m);
 }
 
 /* ================= 日程 ================= */
@@ -5279,7 +5281,7 @@ function openSchedEdit(id, prefill) {
     }
     m.remove();
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); mountModal(m);
 }
 
 /* --- 灵感 --- */
@@ -5354,7 +5356,8 @@ function stuDimPicker(cur) {
      ② 四态点击循环：空→专注→一般→走神→休息→空（不打字也能记完，防弃坑）
      ③ 从「明日计划」一键预填 / 沿用昨天
      ④ 时长对账：时间块算出的时长 vs 手填时长，差值>30min 才提示
-   关键实现约束：状态块点击**绝不整页 render()**——否则正在输入的内容框失焦丢字。
+   关键实现约束：状态块点击**不整页 render()**——只改那一行的 DOM class，省一次整页比对。
+   （【D3】原理由「否则正在输入的内容框失焦丢字」在 morph 之后已不成立。）
    改法是只改那一行的 DOM class，再异步 save()。 */
 
 /* 取当前编辑日的记录；没有就**就地建一条空记录**。
@@ -5970,7 +5973,7 @@ function openNoteEdit(id) {
     }
     m.remove();
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); mountModal(m);
   setTimeout(() => { const i = m.querySelector('#ne_text'); if (i) i.focus(); }, 30);
 }
 /* 复制记事全文：clipboard API 优先，失败回退 execCommand */
@@ -6310,6 +6313,65 @@ function toast(msg, err) {
   $('toasts').appendChild(d);
   setTimeout(() => { d.style.transition = 'opacity .3s,transform .3s'; d.style.opacity = 0; d.style.transform = 'translateY(8px)'; setTimeout(() => d.remove(), 320); }, 2600);
 }
+/* ================= 【D2】弹层无障碍 =================
+   改前 11 个弹层（3 个 Promise 盒子 + 8 个就地创建的编辑弹层）只有视觉遮罩：
+   没有 role / aria-modal，键盘 Tab 能走到弹层背后的页面元素，
+   关闭后焦点掉回 <body>（屏幕阅读器从头念起）。
+
+   这里不逐个改 11 处关闭路径（风险大、容易漏），而是提供一个挂载函数：
+   每次弹层 appendChild 之后调用一次，role / aria-modal / aria-labelledby /
+   Tab 焦点陷阱 / 初始焦点都在这里装好；焦点还原用 MutationObserver 盯着
+   遮罩被移除，不依赖任何关闭路径记得调用。 */
+let __dlgSeq = 0;
+function mountModal(m) {
+  const dlg = m.querySelector('.modal');
+  if (!dlg || dlg.__a11y) return;      /* 已挂过就不重复装（避免焦点陷阱叠两层） */
+  dlg.__a11y = true;
+
+  const prev = document.activeElement;
+  const h3 = dlg.querySelector('h3');
+  dlg.setAttribute('role', 'dialog');
+  dlg.setAttribute('aria-modal', 'true');
+  if (h3) {
+    if (!h3.id) h3.id = 'dlgT' + (++__dlgSeq);
+    dlg.setAttribute('aria-labelledby', h3.id);
+  }
+
+  /* Tab 焦点陷阱：把 Tab / Shift+Tab 圈在弹层内 */
+  m.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const f = [...dlg.querySelectorAll(
+      'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+    )].filter(x => x.offsetParent !== null || x === document.activeElement);
+    if (!f.length) { e.preventDefault(); return; }
+    const first = f[0], last = f[f.length - 1];
+    const a = document.activeElement;
+    if (e.shiftKey) {
+      if (a === first || !dlg.contains(a)) { e.preventDefault(); last.focus(); }
+    } else {
+      if (a === last || !dlg.contains(a)) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  /* 初始焦点：已经在弹层里就不动（promptBox 会自己 focus 输入框） */
+  if (!dlg.contains(document.activeElement)) {
+    const first = dlg.querySelector('input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])');
+    if (first) { try { first.focus({ preventScroll: true }); } catch (_) { first.focus(); } }
+    else { dlg.setAttribute('tabindex', '-1'); try { dlg.focus({ preventScroll: true }); } catch (_) {} }
+  }
+
+  /* 焦点还原：遮罩被移除就把焦点还给打开前的元素。
+     不用改任何关闭路径 —— 观察 body 的 childList，m 不在了就还原并断开。 */
+  const mo = new MutationObserver(() => {
+    if (document.body.contains(m)) return;
+    mo.disconnect();
+    try {
+      if (prev && prev !== document.body && prev.isConnected) prev.focus({ preventScroll: true });
+    } catch (_) {}
+  });
+  mo.observe(document.body, { childList: true });
+}
+
 function confirmBox(title, body, okText, danger) {
   return new Promise(res => {
     const m = document.createElement('div');
@@ -6327,7 +6389,7 @@ function confirmBox(title, body, okText, danger) {
       const b = e.target.closest('[data-r]'); if (!b) return;
       done(b.dataset.r === '1');
     });
-    document.body.appendChild(m);
+    document.body.appendChild(m); mountModal(m);
   });
 }
 function choiceBox(title, body, opts) {
@@ -6345,7 +6407,7 @@ function choiceBox(title, body, opts) {
       const b = e.target.closest('[data-r]'); if (!b) return;
       done(b.dataset.r);
     });
-    document.body.appendChild(m);
+    document.body.appendChild(m); mountModal(m);
   });
 }
 function promptBox(title, val) {
@@ -6369,7 +6431,7 @@ function promptBox(title, val) {
       if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
       done(m.querySelector('#pmIn').value);
     });
-    document.body.appendChild(m);
+    document.body.appendChild(m); mountModal(m);
     setTimeout(() => { const i = m.querySelector('#pmIn'); if (i) { i.focus(); i.select(); } }, 30);
   });
 }
@@ -6873,7 +6935,7 @@ function openTaskEdit(id) {
     }
     m.remove(); render();
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); mountModal(m);
   setTimeout(() => { const i = m.querySelector('#et_title'); if (i) { i.focus(); i.select(); } }, 30);
 }
 
@@ -6902,7 +6964,7 @@ function openProjEdit(id) {
     }
     m.remove(); render();
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); mountModal(m);
 }
 
 /* --- 检查对象编辑弹层 --- */
@@ -6957,7 +7019,7 @@ function openInsEdit(id) {
     }
     m.remove(); render();
   });
-  document.body.appendChild(m);
+  document.body.appendChild(m); mountModal(m);
   setTimeout(() => { const i = m.querySelector('#ei_target'); if (i) { i.focus(); i.select(); } }, 30);
 }
 
@@ -7161,7 +7223,9 @@ function bind() {
     saveStudy(rec);
   };
   /* 八维打分按钮：读当前 DOM 上的 .on 状态回填 ui.stuDims（点第n格＝打n分，再点同格＝清零）。
-     这里不整表重渲染——否则每点一下都会重跑 render() 抢走焦点、textarea 里已打的字也会丢。 */
+     【D3】原注释写的是「这里不整表重渲染——否则每点一下都会重跑 render() 抢走焦点、
+     textarea 里已打的字也会丢」。morph 之后 render() 不再抢焦点、不再丢字，这个理由不成立了；
+     保留就地改 class 的写法是因为它更省（点一下只动 5 个按钮，不必重建整页）。 */
   document.querySelectorAll('[data-stu-dimbtn]').forEach(btn => {
     btn.onclick = () => {
       const wrap = btn.closest('.ds');
@@ -7311,7 +7375,8 @@ function bind() {
   const pfc = $('pFltCat');
   if (pfc) pfc.onchange = () => act('pflt-cat', pfc);
   /* 【v22】台账底部筛选条：两个下拉的 change + 搜索框的草稿/回车。
-     搜索框只在本处与「搜索」按钮两处触发过滤，输入过程不 render（保住光标与输入法状态）。 */
+     搜索框只在本处与「搜索」按钮两处触发过滤，输入过程不 render（省掉每敲一个字就整页比对一次）。
+     （【D3】原理由「保住光标与输入法状态」在 morph 之后已不成立，morph 本身就能保住。） */
   const ifc = $('insFltCat');
   if (ifc) ifc.onchange = () => act('insflt-cat', ifc);
   const ifr = $('insFltRes');
@@ -7355,7 +7420,10 @@ function bind() {
     q.oninput = () => {
       ui.noteQ = q.value;
       clearTimeout(q._t);
-      q._t = setTimeout(() => { render(); const n = $('nQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 260);
+      /* 【D3】改前这里是 `render(); const n = $('nQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length);`
+         —— render() 整块重建会销毁输入框，所以每次防抖触发后都要手工把焦点和光标补回去。
+         morph 之后输入框节点身份保住、焦点与光标天然还在，这段回填补丁删掉。 */
+      q._t = setTimeout(render, 260);
     };
   }
   const sf = $('searchForm');
@@ -8184,7 +8252,9 @@ var CloudSync = (function () {
     if (t) t.sig = after;                /* 先认账：拉下来的内容不再当成新改动推回去 */
     if (before !== after) { // modified
       save(); // modified
-      // modified: [v31-P1] 正在输入/弹层打开时不整页重绘（会失焦丢字），数据已合并，空闲后补一次重绘
+      // modified: [v31-P1] 页面不可见时不重绘（后台标签页重绘是白烧 CPU），数据已合并，空闲后补一次
+      // 【D3】原注释写的是「正在输入/弹层打开时不整页重绘（会失焦丢字）」，但代码只判 visible()，
+      // 从来没判过「正在输入」；而且 morph 之后重绘也不再失焦丢字。注释改成代码实际做的事。
       if (visible()) render(); // modified
       else { clearTimeout(deferTimer); deferTimer = setTimeout(function () { try { if (visible()) render(); } catch (_) {} }, 900); } // modified
     }
