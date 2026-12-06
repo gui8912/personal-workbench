@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html data-page-node-id="DRkfmrU3QpHSbuiIeluaQp" lang="zh-CN">
-<head data-page-node-id="TQPyu3nz2JtBYqoJ8A9yaf">
-<script data-page-node-id="pIvfZjTMotlqnIUmXbo3tc" src="/page/page_comm/inject.js"></script>
-<meta data-page-node-id="kxTEX3nTarL7f2vkfWKy71" charset="UTF-8">
-<meta data-page-node-id="bcaeHBDLJglMjoAFYDjql1" content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
-<title data-page-node-id="Zq23PuOZ6lR6dXkZKSOJ8w" data-pnid-children="DBz3G6ilIdxw04kRCwvQJW">涨潮归 · 个人办公工作台</title>
-<style data-page-node-id="XtkV839SbjGnUcEEKaOwBO" data-pnid-children="CFVbYqZxbZKEMVfT87f3zr">
+<html lang="zh-CN">
+<head>
+<script src="/page/page_comm/inject.js"></script>
+<meta charset="UTF-8">
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
+<title>涨潮归 · 个人办公工作台</title>
+<style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
@@ -1118,15 +1118,17 @@ html .wk-ev:hover{filter:brightness(1.06)}
      它决定浏览器原生控件(滚动条/日期面板/下拉)用哪套配色，丢了表单会跟着系统主题走。 */
   color-scheme:dark;
 
-  /* 【J】底色改为 Apple HIG 暗色的中性灰阶，不再带蓝调。
-     原来「偏冷的深夜蓝」是为了衬紫青主色；换成信号优先的配色后，底色必须中性，
-     否则彩色状态点会被底色带偏。分层靠灰阶差(#000/#0A0A0A/#1C1C1E/#2C2C2E)，不靠色相。 */
-  --bg:#000000;
-  --bg-2:#0A0A0A;
-  --surface:#1C1C1E;
-  --surface-2:#2C2C2E;
-  --line:#38383A;
-  --line-soft:#2C2C2E;
+  /* 【v47】底色不再用纯黑：纯黑(#000)上任何卡片都必须明显更亮才看得见，
+     于是色差被固定得很大（#000 → #1C1C1E 对比 1.9:1），卡片像贴着的一块灰板。
+     Apple 自家暗色界面的窗口底也不是纯黑（≈#1E1E1E），卡片只比底亮一两档。
+     这里把底提起成「近黑冷灰」，四层用相邻灰阶：底 #0A0B0D → 容器 #121316 →
+     卡片 #16181B → 悬停/浮起再亮一档，相邻差只有 5–8，边界靠发丝描边和内高光收口。 */
+  --bg:#0A0B0D;
+  --bg-2:#0F1114;
+  --surface:#121316;
+  --surface-2:#191B1F;
+  --line:#2B2C30;
+  --line-soft:#212227;
 
   /* 文字：四级灰阶。
      【J】Apple 自己的 0.6/0.3/0.18 透明度在深色底上只有 2.4/1.6，不到 AA，这里抬高：
@@ -1704,7 +1706,7 @@ html .note{
   border-radius:14px;border-color:var(--line-soft);
   background:var(--surface);
 }
-html .note::before{background:var(--line);width:3px}
+html .note::before{background:var(--mat-edge);width:3px}  /* 【v47】竖条不再比卡底亮，与描边同级 */
 html .note:hover{border-color:var(--bd-hi);box-shadow:var(--sh-3)}
 html .note.pinned{border-color:rgba(var(--warn-rgb),.5)}
 html .note.pinned::before{background:var(--warn)}
@@ -1887,50 +1889,144 @@ html[data-theme="light"] ::selection{background:rgba(10,132,255,.22);color:#141A
 @media (prefers-reduced-motion:reduce){
   html *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
 }
+
+/* ================= 【v47】表面材质层（Apple material 思路） =================
+   v45 为了"一条数据一个颜色"，把卡片压成了「平面实色 + 1px 实线描边 + 无阴影」。
+   代价是卡片与背景之间只剩一条硬边界：暗色下像一块贴在纯黑上的灰板，亮色下像一张
+   浮在淡蓝灰上的白纸。苹果的做法不是把色差拉大，而是靠四件套把边界"化开"：
+     ① 半透明填充 —— 背景透上来一点，色差自然变小，卡片不再是独立色块
+     ② 发丝描边 —— 白/黑 6–10%，只勾轮廓，不抢视线
+     ③ 顶部内高光 —— inset 0 1px 0，模拟光从上方来，卡片"有厚度"而不是"有边框"
+     ④ 大范围极淡投影 —— 只负责"离地 1mm"，绝不形成黑圈
+   再加 backdrop blur（支持才启用），把背后的页面底光虚化 → 玻璃感。
+   所有数值一律走令牌，换主题只改这一块。 */
+html{
+  /* 暗色：三层灰阶递进 —— 底 #000 → 容器 7.5%(≈#131314) → 卡片 12%(≈#1E1E20)。
+     卡片本身保留原来的可辨识度，靠"半透明 + 发丝边 + 内高光 + 柔投影"把边界化开，
+     而不是像 v45 那样直接把卡片压成一块和背景贴死的实色板。 */
+  --mat:rgba(255,255,255,.05);
+  --mat-float:rgba(255,255,255,.085);        /* 卡片/悬停档 */
+  --mat-edge:rgba(255,255,255,.07);           /* 发丝描边（暗色下再轻一点，避免每张卡一圈白线） */
+  --well:rgba(0,0,0,.30);                    /* 输入域：比卡片暗一档，读作"凹进去" */
+  --mat-edge-hi:rgba(var(--accent-rgb),.42); /* 悬停描边（主色淡淡透出） */
+  --mat-hi:inset 0 1px 0 rgba(255,255,255,.09);
+  --mat-sh:0 1px 2px rgba(var(--shade-rgb),.55),0 12px 32px rgba(var(--shade-rgb),.34);
+  --mat-sh-hi:0 1px 2px rgba(var(--shade-rgb),.5),0 18px 44px rgba(var(--shade-rgb),.42);
+  --mat-blur:saturate(150%) blur(16px);
+  /* 页面底光：极淡大范围光晕，给玻璃一点可透的东西，纯黑上不至于"死灰" */
+  --bg-glow:radial-gradient(1200px 620px at 16% -8%, rgba(var(--accent-rgb),.11), transparent 62%),
+            radial-gradient(900px 520px at 96% 2%, rgba(var(--cyan-rgb),.06), transparent 60%);
+}
+html[data-theme="light"]{
+  /* 亮色：白 74% over #F4F5FC → 几乎与底色同族，只差一点点 */
+  --mat:rgba(255,255,255,.74);
+  --mat-float:rgba(255,255,255,.92);
+  --mat-edge:rgba(var(--line-rgb),.55);
+  --well:rgba(var(--shade-rgb),.035);        /* 输入域：极淡灰，比白卡略暗 */
+  --mat-edge-hi:rgba(var(--accent-rgb),.34);
+  --mat-hi:inset 0 1px 0 rgba(255,255,255,.92);
+  --mat-sh:0 1px 2px rgba(var(--shade-rgb),.05),0 10px 26px rgba(var(--shade-rgb),.07);
+  --mat-sh-hi:0 1px 2px rgba(var(--shade-rgb),.06),0 16px 36px rgba(var(--shade-rgb),.10);
+  --mat-blur:saturate(130%) blur(16px);
+  --bg-glow:radial-gradient(1100px 600px at 10% -6%, rgba(var(--accent-rgb),.08), transparent 60%),
+            radial-gradient(900px 520px at 100% 0%, rgba(var(--cyan-rgb),.05), transparent 58%);
+}
+html body{background-image:var(--bg-glow);background-repeat:no-repeat;background-attachment:fixed}
+
+/* 外层容器：面积大，半透明 + 发丝边即可（里面还要放玻璃小卡，不叠 blur）。
+   只动 .card —— .focus 带危险色渐变、.hero 是 v30 层显式 background:none 的横幅，
+   一律不碰，免得把它们的既有视觉覆盖掉。 */
+html .card{
+  background:var(--mat);
+  border:1px solid var(--mat-edge);
+  box-shadow:var(--mat-hi),var(--mat-sh);
+}
+/* 小组件卡：真玻璃（透出容器底与页面光晕）。
+   比外层容器亮一档 → 背景 < 容器 < 卡片，层次靠灰阶递进，不靠色差 */
+html .note,html .proj,html .stat,html .bk{
+  background:var(--mat-float);
+  border:1px solid var(--mat-edge);
+  box-shadow:var(--mat-hi),var(--mat-sh);
+  -webkit-backdrop-filter:var(--mat-blur);
+  backdrop-filter:var(--mat-blur);
+}
+/* 输入域跟着材质走：原来的 --surface-2 是实色，比半透明卡片亮一截，会"浮"在卡上。
+   只改 background-color，不碰 background 简写 —— select 的下拉箭头是 background-image，会被清掉。 */
+html input[type=text],html input[type=date],html textarea{background-color:var(--well);border-color:var(--mat-edge)}
+html select{background-color:var(--well);border-color:var(--mat-edge)}
+html input[type=text]:focus,html input[type=date]:focus,html textarea:focus,html select:focus{background-color:var(--well)}
+html .note:hover,html .proj:hover,html .stat:hover,html .bk:hover{
+  border-color:var(--mat-edge-hi);
+  box-shadow:var(--mat-hi),var(--mat-sh-hi);
+}
+html .note.pinned{border-color:rgba(var(--warn-rgb),.55)}
+/* 拖动中的卡片已经在飞，模糊会跟着每帧重算，落地前先关掉，只留半透明和描边 */
+html .note.note-drag{
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  background:var(--mat-float);
+}
+/* 不支持 backdrop-filter 的老浏览器：退回"半透明 + 高光"，不留白板 */
+@supports not (backdrop-filter:blur(1px)){
+  html .note,html .proj,html .stat,html .bk{background:var(--mat-float)}
+}
+@media print{
+  html .card,html .note,html .proj,html .stat,html .bk{
+    background:none!important;box-shadow:none!important;border-color:var(--line)!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  }
+  html body{background-image:none!important}
+}
+/* 窄屏（手机 GPU 弱）：模糊关掉只留半透明，底光改为随内容滚动 —— 避开 iOS 上
+   fixed 背景 + 多层 backdrop-filter 的滚动掉帧 */
+@media (max-width:860px){
+  html .note,html .proj,html .stat,html .bk{background:var(--mat-float)}
+  html .note,html .proj,html .stat,html .bk{-webkit-backdrop-filter:none;backdrop-filter:none}
+  html body{background-attachment:scroll}
+}
 </style>
-<script data-page-node-id="WO58hlL1lesegEfyaICgUW" data-pnid-children="0Oraav5aCTvUjSnhhyd46Q">/* 首屏防闪：无存档偏好时跟随系统（【B6】，与下方 systemTheme() 保持同一套判定） */
+<script>/* 首屏防闪：无存档偏好时跟随系统（【B6】，与下方 systemTheme() 保持同一套判定） */
 try{var _t=localStorage.getItem('pd_workbench_theme');if(_t!=='light'&&_t!=='dark'){_t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}document.documentElement.setAttribute('data-theme',_t)}catch(e){}</script>
 </head>
-<body data-page-node-id="7rvUvNibAyCzITxDYw7upO" data-sp-bindable="database" data-sp-database-id="JVQb6KgZ4UiBv7h20gobU8">
-<div data-page-node-id="NFs2zA25NEylCjpKfHJyyR" class="app">
-  <!--pnid:JMjHeIV16f6Oq616BDEjBC--><!-- ============ NAV ============ -->
-  <aside data-page-node-id="0FcDT5e6axIRudGYk19SLL" class="nav">
-    <div data-page-node-id="8W5oKCriZK86CNY5H2plfW" class="brand">
-      <!--pnid:jLwok423xO9CY2TNK5Q2VP--><!--【v19】品牌名左侧的圆形闪电图标已移除，改为纯文字标识，横向更省空间-->
-      <div data-page-node-id="zgPCVkWFHRKUlW5fsFYqP2" class="brand-txt">
-        <div data-page-node-id="JnQViCrEo6cdXjiBodeHZ1" class="brand-t" id="brandName"><!--pnid:PX5ih5GhMHeR5twOB9vDqS-->涨潮归</div>
-        <div data-page-node-id="kFa7oplaLHELADssLq6h10" class="brand-s" id="navDate"><!--pnid:DQMsaLzfJQlVAhLlWsSTM2-->—</div>
+<body data-sp-bindable="database" data-sp-database-id="JVQb6KgZ4UiBv7h20gobU8">
+<div class="app">
+  <!-- ============ NAV ============ -->
+  <aside class="nav">
+    <div class="brand">
+      <!--【v19】品牌名左侧的圆形闪电图标已移除，改为纯文字标识，横向更省空间-->
+      <div class="brand-txt">
+        <div class="brand-t" id="brandName">涨潮归</div>
+        <div class="brand-s" id="navDate">—</div>
       </div>
-      <!--pnid:IwA8j5p87LSMObMaZigIsQ--><!--【v19】主题切换按钮 + 云同步徽标收进同一组，靠右成簇，不再各自散开-->
-      <span data-page-node-id="S4hVM8ILKASJqpRlHmlp41" class="brand-act">
-        <button data-page-node-id="ivJsBEcZDnnc9Lgrar1fqW" class="lang-btn thm" id="themeBtn" title="切换明亮 / 暗黑" type="button"></button>
-        <!--pnid:dUst5q986jL8UgvBSf8Jh8--><!--【v25】横竖屏切换按钮：紧跟主题按钮，纯图标无文字，同尺寸不抬高品牌行-->
-        <button data-page-node-id="5LKM2Fd5ftK18Tbj3NPWWn" aria-label="切换横屏 / 竖屏" class="lang-btn thm" id="rotBtn" title="切换横屏 / 竖屏" type="button"></button>
-        <span data-page-node-id="4IpvSAmdgisuXRyKjaDEaP" class="sync-slot" data-sync-slot="1" id="navSyncSlot"></span>
+      <!--【v19】主题切换按钮 + 云同步徽标收进同一组，靠右成簇，不再各自散开-->
+      <span class="brand-act">
+        <button class="lang-btn thm" id="themeBtn" title="切换明亮 / 暗黑" type="button"></button>
+        <!--【v25】横竖屏切换按钮：紧跟主题按钮，纯图标无文字，同尺寸不抬高品牌行-->
+        <button aria-label="切换横屏 / 竖屏" class="lang-btn thm" id="rotBtn" title="切换横屏 / 竖屏" type="button"></button>
+        <span class="sync-slot" data-sync-slot="1" id="navSyncSlot"></span>
       </span>
     </div>
-    <div data-page-node-id="JS8IffhBwz5ayeBcTVHKNP" class="nav-label" id="navLabel"><!--pnid:j0OgZOQzSphbRgWuAxR29y-->工作区</div>
-    <div data-page-node-id="CSBzFX0y1oLexBqN9LlWXv" class="nav-scroll" id="navScroll"></div>
-    <div data-page-node-id="p4OIUUAhDvd1xWd6sTM8s8" class="nav-foot">
-      <!--pnid:C1navSys--><!--【C1】数据说明从主导航移到页脚：它是维护页，不是工作区；这里本来就在显示备份状态，语义一致-->
+    <div class="nav-label" id="navLabel">工作区</div>
+    <div class="nav-scroll" id="navScroll"></div>
+    <div class="nav-foot">
+      <!--【C1】数据说明从主导航移到页脚：它是维护页，不是工作区；这里本来就在显示备份状态，语义一致-->
       <div class="nav-sys" id="navSys"></div>
-      <div data-page-node-id="eyHsEZ2AeYkPmd61pGA9Fq" id="footStore"><!--pnid:bovzkHokGeocB2KmymfUxp-->数据云端同步</div>
-      <div data-page-node-id="ARl3JF9auXF8zB4mZsSvvu" id="navFoot"><!--pnid:snIwwsrPDePQXxOVNUKMK5-->共 0 条记录</div>
+      <div id="footStore">数据云端同步</div>
+      <div id="navFoot">共 0 条记录</div>
     </div>
   </aside>
 
-  <!--pnid:sWa7tjP3WL0iEaKWpkj4j6--><!-- ============ MAIN ============ -->
-  <main data-page-node-id="X2EsV7cDNjhICbPWDY8C4M" class="main">
-    <div data-page-node-id="n1lBQAW4s0hqgBsIeMRGCn" id="hero"></div>
-    <div data-page-node-id="Jw7pKIoUuzP9QeCIU7EJyZ" id="nudge"></div>
-    <div data-page-node-id="EAZ3yChu1cK68mqxeLbF17" id="focus"></div>
-    <div data-page-node-id="gQjS6AFrpm3D02aGeLOLgW" id="view"></div>
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <div id="hero"></div>
+    <div id="nudge"></div>
+    <div id="focus"></div>
+    <div id="view"></div>
   </main>
 </div>
 
-<div data-page-node-id="z1V92VgdAqNgpEEHev8vDC" class="toasts" id="toasts"></div>
+<div class="toasts" id="toasts"></div>
 
-<script data-page-node-id="qB5LxbGpbXOZQDiSI5fyhm" data-pnid-children="dWDWp3BHo2HfsDnYtUUHcf">
+<script>
 "use strict";
 /* =========================================================
    涨潮归 · 个人办公工作台（单文件离线版）
